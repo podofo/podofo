@@ -2973,6 +2973,13 @@ TEST_CASE("TestEdgeCases")
     doc.Load(TestUtils::GetTestInputFilePath("ParserTests", "rev.pdf"));
 }
 
+TEST_CASE("TestLoadNoHeader")
+{
+    // Without a header there's nothing to recover the cross reference from
+    PdfMemDocument doc;
+    ASSERT_THROW_WITH_ERROR_CODE(doc.LoadFromBuffer("1 0 obj<</Type/Catalog>>endobj"sv), PdfErrorCode::InvalidPDF);
+}
+
 // Bug: PdfParser::TakeEntryPoint move-constructed the trailer PdfObject via
 // the noexcept move constructor, which called DelayedLoadStream().  For a
 // malformed XRef stream (e.g. /Length referencing a non-existent object)
