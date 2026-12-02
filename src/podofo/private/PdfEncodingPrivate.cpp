@@ -39,8 +39,9 @@ static const char32_t s_cEncoding[] = {
     0x0013,
     0x0014,
     0x0015,
-    0x0017,
-    0x0017,
+    0x0016, // SYNCHRONOUS IDLE. ISO 32000-2:2020 Table D.3 wrongly lists U+0017,
+            // fixed by the errata https://github.com/pdf-association/pdf-issues/issues/285
+    0x0017, // END OF TRANSMISSION BLOCK
     0x02D8,
     0x02C7, // dec 25
     0x02C6,
