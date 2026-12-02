@@ -26,11 +26,15 @@ namespace PoDoFo
     ///
     /// @param isPdfDocEncoding the given utf-8 string is coincident in PdfDocEncoding representation
     bool CheckValidUTF8ToPdfDocEcondingChars(const std::string_view& view, bool& isAsciiEqual);
+    /// Check if the PdfDocEncoding string decodes to the same bytes in utf-8
     bool IsPdfDocEncodingCoincidentToUTF8(std::string_view view);
     bool TryConvertUTF8ToPdfDocEncoding(const std::string_view& view, std::string& pdfdocencstr);
     std::string ConvertUTF8ToPdfDocEncoding(const std::string_view& view);
     std::string ConvertPdfDocEncodingToUTF8(const std::string_view& view, bool& isAsciiEqual);
     void ConvertPdfDocEncodingToUTF8(std::string_view view, std::string& u8str, bool& isAsciiEqual);
+
+    /// Check if the PdfDocEncoding string decodes to the given utf-8 string, without allocating
+    bool IsPdfDocEncodingEqualToString(std::string_view pdfDocEncoded, std::string_view utf8);
 
     // Map code point(s) -> code units
     struct CodePointMapNode

@@ -126,7 +126,8 @@ public:
     ///
     /// UTF-8 and strings of the same data compare equal. Whether
     /// the string will be written out as hex is not considered - only the real "text"
-    /// is tested for equality.
+    /// is tested for equality. Raw strings are not evaluated, and two raw strings
+    /// with the same encoding are compared byte by byte
     ///
     /// @param rhs compare to this string object
     /// @returns true if both strings have the same contents

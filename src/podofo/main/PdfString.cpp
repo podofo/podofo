@@ -30,6 +30,10 @@ namespace
 
 static StringEncoding getEncoding(const string_view& view);
 static PdfStringCharset getCharSet(const string_view& view);
+static void decodeRawTo(const string_view& raw, StringEncoding encoding, string& utf8);
+static bool tryDecodeRawInPlace(charbuff& raw, StringEncoding encoding);
+static bool areRawEqual(const string_view& lhs, const string_view& rhs);
+static bool isRawEqualToDecoded(const string_view& raw, const string_view& decoded);
 
 PdfString::PdfString()
     : PdfDataMember(PdfDataType::String), m_dataAllocated(false), m_isHex(false), m_Utf8View("")
@@ -308,39 +312,24 @@ bool PdfString::IsStringEvaluated() const
 
 bool PdfString::operator==(const PdfString& rhs) const
 {
-    if (this->m_dataAllocated)
+    if (m_dataAllocated && rhs.m_dataAllocated && m_data == rhs.m_data)
+        return true;
+
+    // NOTE: Raw strings are not evaluated, as it would prevent
+    // accessing their raw data and change their serialization
+    if (IsStringEvaluated())
     {
-        if (rhs.m_dataAllocated)
-        {
-            if (this->m_data == rhs.m_data)
-                return true;
-
-            if (this->m_data->StringEvaluated != rhs.m_data->StringEvaluated)
-                return false;
-
-            return this->m_data->Chars == rhs.m_data->Chars;
-        }
+        if (rhs.IsStringEvaluated())
+            return GetString() == rhs.GetString();
         else
-        {
-            if (!this->m_data->StringEvaluated)
-                return false;
-
-            return this->m_data->Chars == rhs.m_Utf8View;
-        }
+            return isRawEqualToDecoded(rhs.m_data->Chars, GetString());
     }
     else
     {
-        if (rhs.m_dataAllocated)
-        {
-            if (!rhs.m_data->StringEvaluated)
-                return false;
-
-            return this->m_Utf8View == rhs.m_data->Chars;
-        }
+        if (rhs.IsStringEvaluated())
+            return isRawEqualToDecoded(m_data->Chars, rhs.GetString());
         else
-        {
-            return this->m_Utf8View == rhs.m_Utf8View;
-        }
+            return areRawEqual(m_data->Chars, rhs.m_data->Chars);
     }
 }
 
@@ -369,40 +358,7 @@ bool PdfString::operator==(const string_view& view) const
 
 bool PdfString::operator!=(const PdfString& rhs) const
 {
-    if (this->m_dataAllocated)
-    {
-        if (rhs.m_dataAllocated)
-        {
-            if (this->m_data == rhs.m_data)
-                return false;
-
-            if (this->m_data->StringEvaluated != rhs.m_data->StringEvaluated)
-                return true;
-
-            return this->m_data->Chars != rhs.m_data->Chars;
-        }
-        else
-        {
-            if (!this->m_data->StringEvaluated)
-                return true;
-
-            return this->m_data->Chars != rhs.m_Utf8View;
-        }
-    }
-    else
-    {
-        if (rhs.m_dataAllocated)
-        {
-            if (!rhs.m_data->StringEvaluated)
-                return true;
-
-            return this->m_Utf8View != rhs.m_data->Chars;
-        }
-        else
-        {
-            return this->m_Utf8View != rhs.m_Utf8View;
-        }
-    }
+    return !operator==(rhs);
 }
 
 bool PdfString::operator!=(const char* str) const
@@ -474,55 +430,52 @@ void PdfString::ensureCharsEvaluated() const
         return;
 
     auto encoding = getEncoding(m_data->Chars);
+    if (!tryDecodeRawInPlace(m_data->Chars, encoding))
+    {
+        string utf8;
+        decodeRawTo(m_data->Chars, encoding, utf8);
+        utf8.swap(m_data->Chars);
+    }
+
+    m_data->StringEvaluated = true;
+}
+
+void decodeRawTo(const string_view& raw, StringEncoding encoding, string& utf8)
+{
     switch (encoding)
     {
         case StringEncoding::utf16be:
         {
-            // Remove BOM and decode utf-16 string
-            string utf8;
-            auto view = string_view(m_data->Chars).substr(2);
-            utls::ReadUtf16BEString(view, utf8);
-            utf8.swap(m_data->Chars);
+            // Skip the BOM
+            utls::ReadUtf16BEString(raw.substr(2), utf8);
             break;
         }
         case StringEncoding::utf16le:
         {
-            // Remove BOM and decode utf-16 string
-            string utf8;
-            auto view = string_view(m_data->Chars).substr(2);
-            utls::ReadUtf16LEString(view, utf8);
-            utf8.swap(m_data->Chars);
+            // Skip the BOM
+            utls::ReadUtf16LEString(raw.substr(2), utf8);
             break;
         }
         case StringEncoding::utf8:
         {
-            // Remove BOM and replace the invalid sequences, if any,
-            // as the evaluated string must be valid UTF-8
-            auto view = string_view(m_data->Chars).substr(3);
+            // Skip the BOM and replace the invalid sequences, if any,
+            // as the decoded string must be valid UTF-8
+            auto view = raw.substr(3);
             if (utf8::is_valid(view.begin(), view.end()))
-            {
-                m_data->Chars.erase(0, 3);
-            }
+                utf8.assign(view);
             else
-            {
-                string utf8;
                 utf8::replace_invalid(view.begin(), view.end(), std::back_inserter(utf8));
-                utf8.swap(m_data->Chars);
-            }
             break;
         }
         case StringEncoding::PdfDocEncoding:
         {
             bool isAsciiEqual;
-            auto utf8 = PoDoFo::ConvertPdfDocEncodingToUTF8(m_data->Chars, isAsciiEqual);
-            utf8.swap(m_data->Chars);
+            PoDoFo::ConvertPdfDocEncodingToUTF8(raw, utf8, isAsciiEqual);
             break;
         }
         default:
             PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InternalLogic, "Unsupported");
     }
-
-    m_data->StringEvaluated = true;
 }
 
 void PdfString::moveFrom(PdfString&& rhs)
@@ -573,6 +526,55 @@ PdfStringCharset getCharSet(const string_view& view)
         return isAsciiEqual ? PdfStringCharset::Ascii : PdfStringCharset::PdfDocEncoding;
     else
         return PdfStringCharset::Unicode;
+}
+
+// Decode without allocating when the raw chars, apart from
+// a UTF-8 BOM, are already the decoded text
+bool tryDecodeRawInPlace(charbuff& raw, StringEncoding encoding)
+{
+    switch (encoding)
+    {
+        case StringEncoding::utf8:
+        {
+            auto view = string_view(raw).substr(3);
+            if (!utf8::is_valid(view.begin(), view.end()))
+                return false;
+
+            raw.erase(0, 3);
+            return true;
+        }
+        case StringEncoding::PdfDocEncoding:
+            return PoDoFo::IsPdfDocEncodingCoincidentToUTF8(raw);
+        default:
+            return false;
+    }
+}
+
+// Raw strings with the same encoding are compared byte by byte, which
+// also keeps binary data exact, otherwise the decoded text is compared
+bool areRawEqual(const string_view& lhs, const string_view& rhs)
+{
+    auto lhsEncoding = getEncoding(lhs);
+    auto rhsEncoding = getEncoding(rhs);
+    if (lhsEncoding == rhsEncoding)
+        return lhs == rhs;
+
+    string lhsUtf8;
+    string rhsUtf8;
+    decodeRawTo(lhs, lhsEncoding, lhsUtf8);
+    decodeRawTo(rhs, rhsEncoding, rhsUtf8);
+    return lhsUtf8 == rhsUtf8;
+}
+
+bool isRawEqualToDecoded(const string_view& raw, const string_view& decoded)
+{
+    auto encoding = getEncoding(raw);
+    if (encoding == StringEncoding::PdfDocEncoding)
+        return PoDoFo::IsPdfDocEncodingEqualToString(raw, decoded);
+
+    string utf8;
+    decodeRawTo(raw, encoding, utf8);
+    return utf8 == decoded;
 }
 
 // Empty string constructor

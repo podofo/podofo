@@ -306,3 +306,29 @@ TEST_CASE("TestFieldWidgetAfterPageRemoval")
     REQUIRE(child.GetWidget() == nullptr);
     ASSERT_THROW_WITH_ERROR_CODE(child.MustGetWidget(), PdfErrorCode::InvalidHandle);
 }
+
+TEST_CASE("TestChoiceFieldSelectedIndex")
+{
+    // /V matches an item by text, also after the item was read and when
+    // the two strings use different encodings
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R]>>>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj
+4 0 obj<</FT/Ch/Ff 131072/T(Country)/Opt[(Italy)(Austria)(Germany)]/V(Austria)>>endobj
+5 0 obj<</FT/Ch/Ff 131072/T(City)/Opt[(Roma)[(W\366rgl)(Woergl)]]/V<FEFF005700F600720067006C>>>endobj
+trailer<</Root 1 0 R/Size 6>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& form = *doc.GetAcroForm();
+    auto& country = static_cast<PdfComboBox&>(form.GetFieldAt(0));
+    REQUIRE(country.GetItem(1).GetString() == "Austria");
+    REQUIRE(country.GetSelectedIndex() == 1);
+
+    auto& city = static_cast<PdfComboBox&>(form.GetFieldAt(1));
+    REQUIRE(city.GetSelectedIndex() == 1);
+}

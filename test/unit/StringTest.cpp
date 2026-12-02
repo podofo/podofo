@@ -62,6 +62,12 @@ TEST_CASE("TestStringInvalidUtf8AfterBom")
     REQUIRE(str.GetString() == "A\xEF\xBF\xBD" "ZZ");
 }
 
+TEST_CASE("TestStringValidUtf8AfterBom")
+{
+    auto str = PdfString::FromRaw("\xEF\xBB\xBF" "A\xC3\x84" "ZZ"sv);
+    REQUIRE(str.GetString() == "A\xC3\x84" "ZZ");
+}
+
 TEST_CASE("TestPdfDocEncoding")
 {
     const string src = "This string contains PdfDocEncoding Characters: ÄÖÜ";
@@ -256,4 +262,33 @@ TEST_CASE("TestStringCompareRawWithEvaluated")
     REQUIRE(!(raw == evaluated));
     REQUIRE(raw != evaluated);
     REQUIRE(!raw.IsStringEvaluated());
+}
+
+TEST_CASE("TestStringCompareRawByText")
+{
+    // A raw string is compared by its decoded text with an evaluated string or
+    // with a raw string in a different encoding, without being evaluated
+    auto pdfDocEncoded = PdfString::FromRaw(bufferview("\xC3\x84", 2));
+    auto utf16BEEncoded = PdfString::FromRaw(bufferview("\xFE\xFF\x00\xC3\x20\x14", 6));
+    PdfString evaluated(string("\xC3\x83\xE2\x80\x94"));
+    REQUIRE(pdfDocEncoded == evaluated);
+    REQUIRE(utf16BEEncoded == evaluated);
+    REQUIRE(pdfDocEncoded == utf16BEEncoded);
+    REQUIRE(pdfDocEncoded != PdfString(string("\xC3\x83")));
+    REQUIRE(!pdfDocEncoded.IsStringEvaluated());
+    REQUIRE(!utf16BEEncoded.IsStringEvaluated());
+
+    auto ascii = PdfString::FromRaw(bufferview("Austria", 7));
+    REQUIRE(ascii == PdfString("Austria"));
+    REQUIRE(ascii != PdfString("Austriaa"));
+}
+
+TEST_CASE("TestStringCompareRawSameEncoding")
+{
+    // Raw strings with the same encoding are compared byte by byte, so binary
+    // data stays exact, even if 0x00 and 0x7F both decode to U+0000
+    auto raw1 = PdfString::FromRaw(bufferview("A\x00", 2));
+    auto raw2 = PdfString::FromRaw(bufferview("A\x7F", 2));
+    REQUIRE(raw1 != raw2);
+    REQUIRE(raw1.GetString() == raw2.GetString());
 }

@@ -309,8 +309,8 @@ bool PoDoFo::IsPdfDocEncodingCoincidentToUTF8(string_view view)
 {
     for (size_t i = 0; i < view.length(); i++)
     {
-        unsigned char ch = view[i];
-        if (ch != s_cEncoding[i])
+        unsigned char ch = (unsigned char)view[i];
+        if (ch >= 0x80 || s_cEncoding[ch] != ch)
             return false;
     }
 
@@ -372,6 +372,37 @@ void PoDoFo::ConvertPdfDocEncodingToUTF8(string_view view, string& u8str, bool& 
 
         utf8::append(mappedCode, u8str);
     }
+}
+
+bool PoDoFo::IsPdfDocEncodingEqualToString(string_view pdfDocEncoded, string_view utf8)
+{
+    // Every char decodes to at least one utf-8 code unit
+    if (utf8.length() < pdfDocEncoded.length())
+        return false;
+
+    char buffer[4];
+    size_t pos = 0;
+    for (size_t i = 0; i < pdfDocEncoded.length(); i++)
+    {
+        char32_t mappedCode = s_cEncoding[(unsigned char)pdfDocEncoded[i]];
+        if (mappedCode < 0x80)
+        {
+            if (pos == utf8.length() || utf8[pos] != (char)mappedCode)
+                return false;
+
+            pos++;
+        }
+        else
+        {
+            size_t length = (size_t)(utf8::unchecked::append(mappedCode, buffer) - buffer);
+            if (utf8.compare(pos, length, buffer, length) != 0)
+                return false;
+
+            pos += length;
+        }
+    }
+
+    return pos == utf8.length();
 }
 
 void PoDoFo::AppendCIDMappingEntriesTo(OutputStream& stream, const PdfCharCodeMap& charMap, charbuff& temp)
