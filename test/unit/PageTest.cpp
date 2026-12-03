@@ -714,6 +714,32 @@ startxref
     REQUIRE(&annots.GetAnnotAt(2) == &last);
 }
 
+TEST_CASE("TestAnnotationsDirectWidgetField")
+{
+    // The field of a direct widget wraps the same object as the widget:
+    // the promotion of the annotation must rebind the field as well
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]/Annots[<</Type/Annot/Subtype/Widget/FT/Tx/T(a)/Rect[1 1 5 5]>>]>>endobj
+trailer<</Root 1 0 R/Size 4>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& annots = doc.GetPages().GetPageAt(0).GetAnnotations();
+    auto& widget = dynamic_cast<PdfAnnotationWidget&>(annots.GetAnnotAt(0));
+    auto& field = widget.GetField();
+
+    annots.CreateAnnot(PdfAnnotationType::Link, Rect(0, 0, 5, 5));
+    REQUIRE(widget.GetObject().IsIndirect());
+    // The addresses are compared first, so a stale field is not dereferenced
+    REQUIRE(&field.GetObject() == &widget.GetObject());
+    REQUIRE(field.GetNameRaw()->GetString() == "a");
+}
+
 TEST_CASE("TestFillFromPageNonDictionaryResources")
 {
     // The form already wraps its /Resources: a page /Resources that is not a

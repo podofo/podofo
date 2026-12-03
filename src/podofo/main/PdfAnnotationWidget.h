@@ -18,6 +18,7 @@ namespace PoDoFo {
         friend class PdfField;
         friend class PdfPage;
         friend class PdfFieldChildrenCollectionBase;
+        friend class PdfAnnotationCollection;
     private:
         PdfAnnotationWidget(PdfPage& page, const Rect& rect);
         PdfAnnotationWidget(PdfObject& obj);

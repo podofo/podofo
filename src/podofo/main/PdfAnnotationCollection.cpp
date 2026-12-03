@@ -4,6 +4,7 @@
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include "PdfAnnotationCollection.h"
 #include "PdfPage.h"
+#include "PdfAnnotationWidget.h"
 #include "PdfMath.h"
 
 using namespace std;
@@ -154,8 +155,19 @@ void PdfAnnotationCollection::promoteDirectEntries()
         {
             // It's an annotation stored directly in the array
             auto& obj = PoDoFo::MoveToIndirect(elem);
-            if (m_Annots[i] != nullptr)
-                m_Annots[i]->SetObject(obj);
+            auto annot = m_Annots[i].get();
+            if (annot != nullptr)
+            {
+                if (annot->GetType() == PdfAnnotationType::Widget)
+                {
+                    // The field of the widget, once created, wraps the same object
+                    auto& field = static_cast<PdfAnnotationWidget&>(*annot).GetFieldPtr();
+                    if (field != nullptr && &field->GetObject() == &annot->GetObject())
+                        field->SetObject(obj);
+                }
+
+                annot->SetObject(obj);
+            }
         }
     }
 
