@@ -266,6 +266,7 @@ private:
     void init();
     void initParent();
     void initChildren();
+    void ensureIndirect();
     void ensureAccessibilityIfNeeded(const std::string_view& fieldName);
     void setName(const PdfString& name);
     void addAlternativeAction(const PdfName& name, const PdfAction& action);

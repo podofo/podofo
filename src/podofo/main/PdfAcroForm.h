@@ -172,6 +172,7 @@ private:
     PdfField& CreateField(PdfObject& obj, PdfFieldType type);
     PdfField& AddField(std::unique_ptr<PdfField>&& field);
     std::shared_ptr<PdfField> GetFieldPtr(const PdfObject& obj);
+    void PromoteDirectFields();
 
     // To be called by PdfSignature/PdfSigningContext
     void SetSigFlags(PdfAcroFormSigFlags flags);

@@ -281,6 +281,35 @@ startxref
     REQUIRE(children.CreateChild().GetParentSafe() == &field);
 }
 
+TEST_CASE("TestDirectFieldNewChildParentKey")
+{
+    // A direct field must be moved to an indirect object
+    // before the /Parent of a new child references it
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[<</FT/Tx/T(a)/Kids[<</FT/Tx/T(b)>>]>>]>>>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj
+trailer<</Root 1 0 R/Size 4>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& field = doc.GetAcroForm()->GetFieldAt(0);
+    auto& child = field.GetChildren().CreateChild();
+    REQUIRE(field.GetObject().IsIndirect());
+    REQUIRE(child.GetDictionary().MustGetKey("Parent").GetReference() == field.GetObject().GetIndirectReference());
+
+    // The name matches the field with /Kids, which becomes the parent of the new one
+    PdfMemDocument doc2;
+    doc2.LoadFromBuffer(pdf);
+    auto& field2 = doc2.GetAcroForm()->GetFieldAt(0);
+    auto& child2 = doc2.GetPages().GetPageAt(0).CreateField<PdfTextBox>("a", Rect(0, 0, 5, 5));
+    REQUIRE(field2.GetObject().IsIndirect());
+    REQUIRE(child2.GetDictionary().MustGetKey("Parent").GetReference() == field2.GetObject().GetIndirectReference());
+}
+
 TEST_CASE("TestFieldFullNameParentCycle")
 {
     // The /Parent of the field points to the field itself

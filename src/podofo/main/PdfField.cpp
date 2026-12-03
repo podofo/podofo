@@ -41,6 +41,8 @@ PdfField::PdfField(PdfAnnotationWidget& widget,
     else
     {
         m_Parent = std::move(parent);
+        // Ensure the parent has an indirect reference for its children
+        (*m_Parent)->ensureIndirect();
         // Set /Parent key to newly created field
         GetDictionary().AddKey("Parent"_n, (*m_Parent)->GetObject().GetIndirectReference());
     }
@@ -60,6 +62,8 @@ PdfField::PdfField(PdfAcroForm& acroform, PdfFieldType fieldType,
     else
     {
         m_Parent = std::move(parent);
+        // Ensure the parent has an indirect reference for its children
+        (*m_Parent)->ensureIndirect();
         // Set /Parent key to newly created field
         GetDictionary().AddKey("Parent"_n, (*m_Parent)->GetObject().GetIndirectReference());
     }
@@ -133,6 +137,14 @@ void PdfField::initChildren()
 {
     if (m_Children == nullptr)
         m_Children.reset(new PdfFieldChildrenCollectionBase(*this));
+}
+
+void PdfField::ensureIndirect()
+{
+    if (GetObject().IsIndirect() || m_AcroForm == nullptr)
+        return;
+
+    m_AcroForm->PromoteDirectFields();
 }
 
 void PdfField::ensureAccessibilityIfNeeded(const string_view& fieldName)

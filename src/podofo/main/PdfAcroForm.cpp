@@ -222,6 +222,16 @@ shared_ptr<PdfField> PdfAcroForm::GetFieldPtr(const PdfObject& obj)
     return m_Fields[index];
 }
 
+void PdfAcroForm::PromoteDirectFields()
+{
+    initFields();
+    if (m_fieldArray == nullptr)
+        return;
+
+    inlineFieldsArray();
+    promoteDirectEntries();
+}
+
 void PdfAcroForm::SetNeedAppearances(bool needAppearances)
 {
     this->GetDictionary().AddKey("NeedAppearances"_n, PdfVariant(needAppearances));
