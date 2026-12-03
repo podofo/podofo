@@ -353,13 +353,13 @@ shared_ptr<PdfField> PdfField::GetPtr()
     {
         // A child field is owned by the children collection of its parent:
         // being bound to the AcroForm doesn't mean it's listed in /Fields
-        auto ret = (*m_Parent)->GetChildren().GetFieldPtr(GetObject().GetIndirectReference());
+        auto ret = (*m_Parent)->GetChildren().GetFieldPtr(GetObject());
         if (ret != nullptr)
             return ret;
     }
 
     if (m_AcroForm != nullptr)
-        return m_AcroForm->GetFieldPtr(GetObject().GetIndirectReference());
+        return m_AcroForm->GetFieldPtr(GetObject());
     else if (m_Widget != nullptr)
         return m_Widget->GetFieldPtr();
     else

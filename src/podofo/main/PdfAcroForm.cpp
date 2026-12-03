@@ -196,14 +196,28 @@ PdfField& PdfAcroForm::AddField(unique_ptr<PdfField>&& field)
     return *m_Fields.back();
 }
 
-shared_ptr<PdfField> PdfAcroForm::GetFieldPtr(const PdfReference& ref)
+shared_ptr<PdfField> PdfAcroForm::GetFieldPtr(const PdfObject& obj)
 {
     PODOFO_INVARIANT(m_fieldMap != nullptr);
-    auto found = m_fieldMap->find(ref);
-    if (found == m_fieldMap->end())
-        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "The field is not listed in the AcroForm");
+    unsigned index;
+    if (obj.IsIndirect())
+    {
+        auto found = m_fieldMap->find(obj.GetIndirectReference());
+        if (found == m_fieldMap->end())
+            PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "The field is not listed in the AcroForm");
 
-    unsigned index = found->second;
+        index = found->second;
+    }
+    else
+    {
+        // Direct fields all share the null reference:
+        // they are found by their position in the array
+        if (m_fieldArray == nullptr || obj.GetParent() != m_fieldArray)
+            PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "The field is not listed in the AcroForm");
+
+        index = (unsigned)(&obj - &(*m_fieldArray)[0]);
+    }
+
     PODOFO_ASSERT(index < m_Fields.size());
     return m_Fields[index];
 }

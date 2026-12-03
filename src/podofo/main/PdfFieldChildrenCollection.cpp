@@ -136,13 +136,27 @@ PdfField& PdfFieldChildrenCollectionBase::AddChild(shared_ptr<PdfField> field)
     return *ret;
 }
 
-shared_ptr<PdfField> PdfFieldChildrenCollectionBase::GetFieldPtr(const PdfReference& ref) const
+shared_ptr<PdfField> PdfFieldChildrenCollectionBase::GetFieldPtr(const PdfObject& obj) const
 {
-    auto found = m_fieldMap.find(ref);
-    if (found == m_fieldMap.end())
-        return nullptr;
+    unsigned index;
+    if (obj.IsIndirect())
+    {
+        auto found = m_fieldMap.find(obj.GetIndirectReference());
+        if (found == m_fieldMap.end())
+            return nullptr;
 
-    unsigned index = found->second;
+        index = found->second;
+    }
+    else
+    {
+        // Direct fields all share the null reference:
+        // they are found by their position in the array
+        if (m_kidsArray == nullptr || obj.GetParent() != m_kidsArray)
+            return nullptr;
+
+        index = (unsigned)(&obj - &(*m_kidsArray)[0]);
+    }
+
     PODOFO_ASSERT(index < m_Fields.size());
     return m_Fields[index];
 }

@@ -260,6 +260,27 @@ startxref
     REQUIRE(&children.GetFieldAt(2) == &last);
 }
 
+TEST_CASE("TestDirectFieldChildrenParent")
+{
+    // Direct fields all share the null reference: the children of the
+    // second one must not be parented to the wrapper of the first one
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[<</FT/Tx/T(a)>><</FT/Tx/T(b)/Kids[<</T(c)>>]>>]>>>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj
+trailer<</Root 1 0 R/Size 4>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& field = doc.GetAcroForm()->GetFieldAt(1);
+    auto& children = field.GetChildren();
+    REQUIRE(children.GetFieldAt(0).GetParentSafe() == &field);
+    REQUIRE(children.CreateChild().GetParentSafe() == &field);
+}
+
 TEST_CASE("TestFieldFullNameParentCycle")
 {
     // The /Parent of the field points to the field itself

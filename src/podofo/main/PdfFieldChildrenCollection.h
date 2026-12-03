@@ -116,7 +116,7 @@ namespace PoDoFo
     private:
         // To be called by PdfField
         PdfField& AddChild(std::shared_ptr<PdfField> field);
-        std::shared_ptr<PdfField> GetFieldPtr(const PdfReference& ref) const;
+        std::shared_ptr<PdfField> GetFieldPtr(const PdfObject& obj) const;
     private:
         PdfArray* getKidsArray() const;
         void inlineKidsArray();
