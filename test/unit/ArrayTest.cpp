@@ -121,6 +121,35 @@ TEST_CASE("TestArrayGrowthWithOwnElement")
     REQUIRE(arr[5].IsNull());
 }
 
+TEST_CASE("TestContainedObjectNullReference")
+{
+    // Contained objects have the null reference also when taken from indirect
+    // ones: the element collections key their direct entries under it
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R/Test[<</A 1>>]>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj
+trailer<</Root 1 0 R/Size 4>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& dict = doc.GetCatalog().GetDictionary();
+    auto& arr = dict.MustGetKey("Test").GetArray();
+    REQUIRE(arr[0].IsDictionary());
+    REQUIRE(arr[0].GetIndirectReference() == PdfReference());
+
+    auto& indirect = doc.GetObjects().CreateDictionaryObject();
+    REQUIRE(arr.Add(indirect).GetIndirectReference() == PdfReference());
+    REQUIRE(arr.Add(std::move(doc.GetObjects().CreateDictionaryObject())).GetIndirectReference() == PdfReference());
+    arr[0] = indirect;
+    REQUIRE(arr[0].GetIndirectReference() == PdfReference());
+    REQUIRE(dict.AddKey("Copied"_n, indirect).GetIndirectReference() == PdfReference());
+    REQUIRE(dict.AddKey("Moved"_n, std::move(doc.GetObjects().CreateDictionaryObject())).GetIndirectReference() == PdfReference());
+}
+
 TEST_CASE("TestArrayAliasedAssignment")
 {
     // Assigning an array from one nested in its own elements

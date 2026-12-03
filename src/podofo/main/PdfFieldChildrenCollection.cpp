@@ -231,8 +231,12 @@ void PdfFieldChildrenCollectionBase::initFields()
 // objects, as the specification requires, and the elements are rebound to them
 void PdfFieldChildrenCollectionBase::promoteDirectEntries()
 {
+    // Unresolved entries are keyed by the null reference, the smallest key. The entry
+    // is dropped after promotion and additions are always indirect, so this runs once
+    if (m_fieldMap.empty() || m_fieldMap.begin()->first.IsIndirect())
+        return;
+
     PODOFO_ASSERT(m_kidsArray->GetSize() == m_Fields.size());
-    bool promoted = false;
     for (unsigned i = 0; i < m_kidsArray->GetSize(); i++)
     {
         auto& elem = (*m_kidsArray)[i];
@@ -242,20 +246,18 @@ void PdfFieldChildrenCollectionBase::promoteDirectEntries()
             auto& obj = PoDoFo::MoveToIndirect(elem);
             if (m_Fields[i] != nullptr)
                 m_Fields[i]->SetObject(obj);
-
-            promoted = true;
         }
     }
-
-    if (!promoted)
-        return;
 
     // Key the map again, as the promoted entries have their own references now
     m_fieldMap.clear();
     unsigned i = 0;
     for (auto obj : m_kidsArray->GetIndirectIterator())
     {
-        (void)m_fieldMap.try_emplace(obj->GetIndirectReference(), i);
+        auto& ref = obj->GetIndirectReference();
+        if (ref.IsIndirect())
+            (void)m_fieldMap.try_emplace(ref, i);
+
         i++;
     }
 }

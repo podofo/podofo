@@ -141,8 +141,12 @@ void PdfAnnotationCollection::inlineAnnotationArray()
 // objects, as the specification requires, and the elements are rebound to them
 void PdfAnnotationCollection::promoteDirectEntries()
 {
+    // Unresolved entries are keyed by the null reference, the smallest key. The entry
+    // is dropped after promotion and additions are always indirect, so this runs once
+    if (m_annotMap->empty() || m_annotMap->begin()->first.IsIndirect())
+        return;
+
     PODOFO_ASSERT(m_annotArray->GetSize() == m_Annots.size());
-    bool promoted = false;
     for (unsigned i = 0; i < m_annotArray->GetSize(); i++)
     {
         auto& elem = (*m_annotArray)[i];
@@ -152,20 +156,18 @@ void PdfAnnotationCollection::promoteDirectEntries()
             auto& obj = PoDoFo::MoveToIndirect(elem);
             if (m_Annots[i] != nullptr)
                 m_Annots[i]->SetObject(obj);
-
-            promoted = true;
         }
     }
-
-    if (!promoted)
-        return;
 
     // Key the map again, as the promoted entries have their own references now
     m_annotMap->clear();
     unsigned i = 0;
     for (auto obj : m_annotArray->GetIndirectIterator())
     {
-        (void)m_annotMap->try_emplace(obj->GetIndirectReference(), i);
+        auto& ref = obj->GetIndirectReference();
+        if (ref.IsIndirect())
+            (void)m_annotMap->try_emplace(ref, i);
+
         i++;
     }
 }
