@@ -407,3 +407,34 @@ startxref
     page.ExtractTextTo(entries, "\\d+", params);
     REQUIRE(entries.size() == 0);
 }
+
+TEST_CASE("TestTokenizeWordsSplitsString")
+{
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
+4 0 obj<</Length 29>>stream
+BT /F1 12 Tf (ab  cd e) Tj ET
+endstream
+endobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
+trailer<</Root 1 0 R/Size 6>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    vector<PdfTextEntry> entries;
+    PdfTextExtractParams params;
+    params.Flags = PdfTextExtractFlags::TokenizeWords;
+    doc.GetPages().GetPageAt(0).ExtractTextTo(entries, params);
+    REQUIRE(entries.size() == 3);
+    REQUIRE(entries[0].Text == "ab");
+    ASSERT_EQUAL(entries[0].X, 0);
+    REQUIRE(entries[1].Text == "cd");
+    ASSERT_EQUAL(entries[1].X, 20.016);
+    REQUIRE(entries[2].Text == "e");
+    ASSERT_EQUAL(entries[2].X, 36.024);
+}
