@@ -1509,26 +1509,9 @@ Rect computeBoundingBox(const TextState& textState, double boxWidth)
 void getSubstringIndices(const vector<unsigned>& positions, unsigned lowerPos, unsigned upperPosLim,
     unsigned& lowerPosIndex, unsigned& upperPosLimIndex)
 {
-    // CHECK-ME: Evaluate optimize with bisection as positions is sorted
-    lowerPosIndex = std::numeric_limits<unsigned>::max();
-    upperPosLimIndex = 0;
-    for (unsigned i = 0; i < positions.size(); i++)
-    {
-        if (positions[i] >= lowerPos)
-        {
-            lowerPosIndex = i;
-            break;
-        }
-    }
-
-    for (int i = (int)positions.size() - 1; i >= 0; i--)
-    {
-        if (positions[i] < upperPosLim)
-        {
-            upperPosLimIndex = i + 1;
-            break;
-        }
-    }
+    // NOTE: The positions are sorted, as they are offsets into the string
+    lowerPosIndex = (unsigned)(std::lower_bound(positions.begin(), positions.end(), lowerPos) - positions.begin());
+    upperPosLimIndex = (unsigned)(std::lower_bound(positions.begin(), positions.end(), upperPosLim) - positions.begin());
 }
 
 EntryOptions optionsFromFlags(PdfTextExtractFlags flags)
