@@ -1608,6 +1608,36 @@ TEST_CASE("TestSeparationColor")
     doc.Save(TestUtils::GetTestOutputFilePath("TestSeparationColor.pdf"));
 }
 
+TEST_CASE("TestSeparationColorGrayTint")
+{
+    PdfMemDocument doc;
+    PdfColorSpaceFilterPtr filter(new PdfColorSpaceFilterSeparation("spot_1", PdfColor(0.6)));
+    auto colorSpace = doc.CreateColorSpace(filter);
+    auto& tintFunc = colorSpace->GetObject().GetArray().MustFindAt(3);
+    auto samples = tintFunc.MustGetStream().GetCopy();
+    REQUIRE(samples.size() == 2);
+    // Tint 0 is no colorant, i.e. white, and tint 1 is the alternate color
+    REQUIRE((unsigned char)samples[0] == 255);
+    REQUIRE((unsigned char)samples[1] == 153); // 0.6 * 255
+}
+
+TEST_CASE("TestSeparationColorRGBTint")
+{
+    PdfMemDocument doc;
+    PdfColorSpaceFilterPtr filter(new PdfColorSpaceFilterSeparation("spot_1", PdfColor(0.6, 0, 1)));
+    auto colorSpace = doc.CreateColorSpace(filter);
+    auto& tintFunc = colorSpace->GetObject().GetArray().MustFindAt(3);
+    auto samples = tintFunc.MustGetStream().GetCopy();
+    REQUIRE(samples.size() == 6);
+    // Tint 0 is no colorant, i.e. white, and tint 1 is the alternate color
+    REQUIRE((unsigned char)samples[0] == 255);
+    REQUIRE((unsigned char)samples[1] == 255);
+    REQUIRE((unsigned char)samples[2] == 255);
+    REQUIRE((unsigned char)samples[3] == 153); // 0.6 * 255
+    REQUIRE((unsigned char)samples[4] == 0);
+    REQUIRE((unsigned char)samples[5] == 255);
+}
+
 TEST_CASE("TestIndexedColorSpaceBaseCycle")
 {
     // The base of the /Indexed color space is the color space itself
