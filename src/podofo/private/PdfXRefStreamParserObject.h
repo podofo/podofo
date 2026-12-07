@@ -25,12 +25,12 @@ private:
     /// Parse the object data from the given file handle starting at
     /// the current position.
     /// To be called by PdfParser
-    /// @param doc document where to resolve object references
+    /// @param doc document where to resolve object references, or nullptr
     /// @param device an open reference counted input device which is positioned in
     ///                 front of the object which is going to be parsed.
     /// @param magicOffset offset of the "%PDF" header, which the offsets
     ///                 stored in the entries are relative to
-    PdfXRefStreamParserObject(PdfDocument& doc, InputStreamDevice& device,
+    PdfXRefStreamParserObject(PdfDocument* doc, InputStreamDevice& device,
         PdfXRefEntries& entries, size_t magicOffset);
 
 public:
@@ -47,9 +47,6 @@ public:
     bool TryGetPreviousOffset(size_t& previousOffset) const;
 
 private:
-    PdfXRefStreamParserObject(PdfDocument* doc, InputStreamDevice& device,
-        PdfXRefEntries& entries, size_t magicOffset);
-
     /// Read the /Index key from the current dictionary
     /// and write it to a vector.
     ///

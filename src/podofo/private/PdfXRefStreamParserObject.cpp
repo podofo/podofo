@@ -17,10 +17,6 @@ using namespace std;
 using namespace PoDoFo;
 using namespace chromium::base;
 
-PdfXRefStreamParserObject::PdfXRefStreamParserObject(PdfDocument& doc, InputStreamDevice& device,
-        PdfXRefEntries& entries, size_t magicOffset)
-    : PdfXRefStreamParserObject(&doc, device, entries, magicOffset) { }
-
 PdfXRefStreamParserObject::PdfXRefStreamParserObject(InputStreamDevice& device,
         PdfXRefEntries& entries, size_t magicOffset)
     : PdfXRefStreamParserObject(nullptr, device, entries, magicOffset) { }
