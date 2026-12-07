@@ -361,7 +361,11 @@ PdfFontMetricsObject::PdfFontMetricsObject(const PdfDictionary& fontDict,
         // NOTE2: Found a document with "/FontWeight 400.0"
         // which is parsed correctly by Adobe Acrobat so just
         // read the value as double
-        m_Weight = static_cast<short>(descriptorDict->FindKeyAsSafe<double>("FontWeight", -1));
+        double weight = descriptorDict->FindKeyAsSafe<double>("FontWeight", -1);
+        if (weight >= 1 && weight <= 1000)
+            m_Weight = static_cast<short>(weight);
+        else
+            m_Weight = -1;
         m_Leading = descriptorDict->FindKeyAsSafe<double>("Leading", -1) * m_Matrix[3];
         m_XHeight = descriptorDict->FindKeyAsSafe<double>("XHeight", -1) * m_Matrix[3];
         m_StemH = descriptorDict->FindKeyAsSafe<double>("StemH", -1) * m_Matrix[3];
