@@ -1608,6 +1608,17 @@ TEST_CASE("TestSeparationColor")
     doc.Save(TestUtils::GetTestOutputFilePath("TestSeparationColor.pdf"));
 }
 
+TEST_CASE("TestSeparationColorTintDecode")
+{
+    // A sampled function /Decode needs two numbers per output, here RGB
+    PdfMemDocument doc;
+    PdfColorSpaceFilterPtr filter(new PdfColorSpaceFilterSeparation("spot_1", PdfColor(0.2, 0.4, 0.6)));
+    auto colorSpace = doc.CreateColorSpace(filter);
+    auto& tintFunc = colorSpace->GetObject().GetArray().MustFindAt(3);
+    auto decode = tintFunc.GetDictionary().FindKey("Decode");
+    REQUIRE((decode == nullptr || decode->GetArray().GetSize() == 6));
+}
+
 TEST_CASE("TestIndexedColorSpaceBaseCycle")
 {
     // The base of the /Indexed color space is the color space itself
