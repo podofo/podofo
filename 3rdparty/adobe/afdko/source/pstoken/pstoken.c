@@ -201,7 +201,7 @@ static int ascii_decrypt(pstCtx h, size_t length, char *buf) {
         else {
             unsigned char cipher = hi_nib << 4 | nib;
             *dst++ = cipher ^ (h->cipher.r >> 8);
-            h->cipher.r = (cipher + h->cipher.r) * 52845 + 22719;
+            h->cipher.r = (cipher + h->cipher.r) * 52845u + 22719u;
             hi_nib = -1;
         }
     } while (src < end);
@@ -232,7 +232,7 @@ static int binary_decrypt(pstCtx h, size_t length, char *buf) {
     for (i = 0; i < length; i++) {
         unsigned char cipher = *src++;
         *dst++ = cipher ^ (h->cipher.r >> 8);
-        h->cipher.r = (cipher + h->cipher.r) * 52845 + 22719;
+        h->cipher.r = (cipher + h->cipher.r) * 52845u + 22719u;
     }
 
     return 0;
