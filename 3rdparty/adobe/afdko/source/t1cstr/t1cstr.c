@@ -1504,13 +1504,13 @@ int t1cDecrypt(int lenIV, long *length, char *cipher, char *plain) {
 
         /* Prime state from random initial bytes */
         while (lenIV--)
-            r = (*c++ + r) * 52845 + 22719;
+            r = (*c++ + r) * 52845u + 22719u;
 
         /* Decrypt and copy bytes */
         while (cnt--) {
             unsigned char c1 = *c++;
             *p++ = c1 ^ (r >> 8);
-            r = (c1 + r) * 52845 + 22719;
+            r = (c1 + r) * 52845u + 22719u;
         }
     }
     return t1cSuccess;
@@ -1534,7 +1534,7 @@ int t1cUnprotect(int lenIV, long *length, char *cipher, char *plain) {
         while (lenIV--) {
             single = *c ^ (r2 >> 8);
             r2 = (*c++ + r2) * 16477 + 21483;
-            r1 = (single + r1) * 52845 + 22719;
+            r1 = (single + r1) * 52845u + 22719u;
         }
 
         /* Double decrypt and copy bytes */
@@ -1543,7 +1543,7 @@ int t1cUnprotect(int lenIV, long *length, char *cipher, char *plain) {
             single = c1 ^ (r2 >> 8);
             r2 = (c1 + r2) * 16477 + 21483;
             *p++ = single ^ (r1 >> 8);
-            r1 = (single + r1) * 52845 + 22719;
+            r1 = (single + r1) * 52845u + 22719u;
         }
     }
     return t1cSuccess;
