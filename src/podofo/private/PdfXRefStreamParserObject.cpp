@@ -145,6 +145,10 @@ void PdfXRefStreamParserObject::parseStream(const int64_t wArray[W_ARRAY_SIZE], 
         if (!(first + count).AssignIfValid(&newSize))
             PODOFO_RAISE_ERROR_INFO(PdfErrorCode::ValueOutOfRange, "PdfXRefStreamParserObject: Object count has reached maximum allowed size");
 
+        // An empty subsection must not enlarge the table up to its first object number
+        if (objectCount == 0)
+            continue;
+
         m_entries->Enlarge(newSize);
         for (unsigned index = 0; index < (unsigned)objectCount; index++)
         {
