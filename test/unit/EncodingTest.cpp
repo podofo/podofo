@@ -13,6 +13,7 @@ using namespace std;
 using namespace PoDoFo;
 
 static void outofRangeHelper(PdfEncoding& encoding);
+static u32string getCodePointsFromCharName(const string_view& name);
 
 namespace PoDoFo
 {
@@ -179,6 +180,62 @@ TEST_CASE("TestDifferencesEncoding")
     REQUIRE(encoded == "ABBAI");
     auto unicode = params.Encoding.ConvertToUtf8(PdfString::FromRaw(encoded));
     REQUIRE(unicode == "BAABI");
+}
+
+TEST_CASE("TestCharNameSuffix")
+{
+    REQUIRE(getCodePointsFromCharName("a.sc") == U"a");
+    REQUIRE(getCodePointsFromCharName("one.oldstyle") == U"1");
+    REQUIRE(getCodePointsFromCharName("f_i.liga") == U"fi");
+    REQUIRE(getCodePointsFromCharName(".A").empty());
+    REQUIRE(getCodePointsFromCharName(".notdef").empty());
+
+    // The mapped name must stay the one of the font, as it selects the glyph
+    PdfArray diffArr;
+    diffArr.Add(static_cast<int64_t>(97));
+    diffArr.Add(PdfName("a.sc"));
+    PdfDictionary dict;
+    dict.AddKey("Differences"_n, diffArr);
+    auto encoding = PdfDifferenceEncoding::CreateFromObject(PdfObject(dict),
+        *PdfFontMetricsStandard14::Create(PdfStandard14FontType::Helvetica));
+    const PdfName* name;
+    CodePointSpan codePoints;
+    REQUIRE(encoding->GetDifferences().TryGetMappedName(97, name, codePoints));
+    REQUIRE(*name == "a.sc");
+    REQUIRE(u32string(codePoints.data(), codePoints.size()) == U"a");
+}
+
+TEST_CASE("TestCharNameUnicodeValues")
+{
+    REQUIRE(getCodePointsFromCharName("uni0041") == U"A");
+    REQUIRE(getCodePointsFromCharName("uni00410042") == U"AB");
+    REQUIRE(getCodePointsFromCharName("u1F600") == U"\U0001F600");
+    REQUIRE(getCodePointsFromCharName("u10FFFF") == U"\U0010FFFF");
+
+    // Digit count not a multiple of 4
+    REQUIRE(getCodePointsFromCharName("uni123").empty());
+    // Not uppercase hexadecimal digits
+    REQUIRE(getCodePointsFromCharName("uniform").empty());
+    REQUIRE(getCodePointsFromCharName("uni12G4").empty());
+    REQUIRE(getCodePointsFromCharName("uni004a").empty());
+    REQUIRE(getCodePointsFromCharName("u004a").empty());
+    // Surrogates and values above U+10FFFF
+    REQUIRE(getCodePointsFromCharName("uniD800").empty());
+    REQUIRE(getCodePointsFromCharName("uD800").empty());
+    REQUIRE(getCodePointsFromCharName("u110000").empty());
+    // 'u' takes 4 to 6 digits
+    REQUIRE(getCodePointsFromCharName("u41").empty());
+    REQUIRE(getCodePointsFromCharName("u0000041").empty());
+}
+
+TEST_CASE("TestCharNameLigatures")
+{
+    REQUIRE(getCodePointsFromCharName("f_f_i") == U"ffi");
+    // An AGL entry mapping to two code points keeps both
+    REQUIRE(getCodePointsFromCharName("dalethatafpatah_A") == U"\u05D3\u05B2A");
+    // An unknown component maps to nothing, the others are kept
+    REQUIRE(getCodePointsFromCharName("f_unknown_i") == U"fi");
+    REQUIRE(getCodePointsFromCharName("unknown_other").empty());
 }
 
 TEST_CASE("TestGetCharCode")
@@ -361,6 +418,17 @@ void outofRangeHelper(PdfEncoding& encoding)
     REQUIRE(encoding.GetCodePoint(encoding.GetFirstChar().Code - 1) == U'\0');
     (void)encoding.GetCodePoint(encoding.GetLastChar());
     REQUIRE(encoding.GetCodePoint(encoding.GetLastChar().Code + 1) == U'\0');
+}
+
+// Returns an empty string when the name maps to nothing
+u32string getCodePointsFromCharName(const string_view& name)
+{
+    CodePointSpan codePoints;
+    if (!PdfDifferenceEncoding::TryGetCodePointsFromCharName(name, codePoints))
+        return { };
+
+    REQUIRE(codePoints.size() != 0);
+    return u32string(codePoints.data(), codePoints.size());
 }
 
 TEST_CASE("TestBuiltInEncodingConcurrentLookup")
