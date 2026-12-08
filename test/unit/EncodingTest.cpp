@@ -21,11 +21,13 @@ namespace PoDoFo
     public:
         static void TestToUnicodeParse();
         static void TestDifferencesObject();
+        static void TestIdentityEncodingFourByteLimits();
     };
 }
 
 METHOD_AS_TEST_CASE(PdfEncodingTest::TestToUnicodeParse, "TestToUnicodeParse")
 METHOD_AS_TEST_CASE(PdfEncodingTest::TestDifferencesObject, "TestDifferencesObject")
+METHOD_AS_TEST_CASE(PdfEncodingTest::TestIdentityEncodingFourByteLimits, "TestIdentityEncodingFourByteLimits")
 
 TEST_CASE("TestDifferences")
 {
@@ -230,6 +232,12 @@ end
     SpanStreamDevice device(OneByteIdentity);
     auto map = PdfCMapEncoding::Parse(device);
     REQUIRE(map.GetCharMap().IsTrivialIdentity());
+}
+
+void PdfEncodingTest::TestIdentityEncodingFourByteLimits()
+{
+    PdfIdentityEncoding encoding(PdfEncodingMapType::Indeterminate, 4);
+    REQUIRE(encoding.GetLimits().LastChar.Code == 0xFFFFFFFF);
 }
 
 TEST_CASE("TestCMapShiftedRangeNotIdentity")
