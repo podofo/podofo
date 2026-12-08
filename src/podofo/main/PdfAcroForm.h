@@ -27,6 +27,7 @@ enum class PdfAcroFormSigFlags
 class PODOFO_API PdfAcroForm final : public PdfDictionaryElement
 {
     friend class PdfField;
+    friend class PdfAnnotation;
     friend class PdfDocument;
     friend class PdfSigningContext;
     friend class PdfSignature;
@@ -43,6 +44,8 @@ private:
     PdfAcroForm(PdfObject& obj);
 
 public:
+    ~PdfAcroForm();
+
     /// Set the value of the NeedAppearances key in the interactive forms
     /// dictionary.
     ///
@@ -173,6 +176,10 @@ private:
     PdfField& AddField(std::unique_ptr<PdfField>&& field);
     std::shared_ptr<PdfField> GetFieldPtr(const PdfObject& obj);
     void PromoteDirectFields();
+    PdfField* FindField(const std::string_view& name);
+
+    // To be called by PdfField/PdfAnnotation when a /T changes
+    void InvalidateFieldNames();
 
     // To be called by PdfSignature/PdfSigningContext
     void SetSigFlags(PdfAcroFormSigFlags flags);
@@ -193,14 +200,17 @@ private:
     PdfField& getField(unsigned index) const;
     PdfField& getField(const PdfReference& ref) const;
 
-    void fixIndices(unsigned index);
+    bool tryFindIndex(const PdfReference& ref, unsigned& index) const;
+    void reindexFields();
+    void indexNames();
+    void addName(unsigned index);
 
 private:
-    using FieldMap = std::map<PdfReference, unsigned>;
+    struct FieldIndex;
 
 private:
     FieldList m_Fields;
-    std::unique_ptr<FieldMap> m_fieldMap;
+    std::unique_ptr<FieldIndex> m_fieldIndex;
     PdfArray* m_fieldArray;
 };
 

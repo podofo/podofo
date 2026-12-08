@@ -337,6 +337,14 @@ void PdfAnnotation::SetTitle(nullable<const PdfString&> title)
         GetDictionary().AddKey("T"_n, *title);
     else
         GetDictionary().RemoveKey("T");
+
+    // The /T of a widget is also the name of its field
+    if (m_AnnotationType == PdfAnnotationType::Widget)
+    {
+        auto acroForm = GetDocument().GetAcroForm();
+        if (acroForm != nullptr)
+            acroForm->InvalidateFieldNames();
+    }
 }
 
 nullable<const PdfString&> PdfAnnotation::GetTitle() const

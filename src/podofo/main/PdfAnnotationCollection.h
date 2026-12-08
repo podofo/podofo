@@ -10,6 +10,7 @@
 namespace PoDoFo
 {
     class PdfPage;
+    class PdfArrayIndexing;
 
     class PODOFO_API PdfAnnotationCollection final
     {
@@ -20,6 +21,8 @@ namespace PoDoFo
         PdfAnnotationCollection(PdfPage& page);
 
     public:
+        ~PdfAnnotationCollection();
+
         template <typename TAnnotation>
         TAnnotation& CreateAnnot(const Rect& rect);
 
@@ -121,14 +124,11 @@ namespace PoDoFo
         void initAnnotations();
         PdfAnnotation& getAnnotAt(unsigned index) const;
         PdfAnnotation& getAnnot(const PdfReference& ref) const;
-        void fixIndices(unsigned index);
-
-    private:
-        using AnnotationMap = std::map<PdfReference, unsigned>;
+        bool tryFindIndex(const PdfReference& ref, unsigned& index) const;
 
     private:
         AnnotationList m_Annots;
-        std::unique_ptr<AnnotationMap> m_annotMap;
+        std::unique_ptr<PdfArrayIndexing> m_annotIndexing;
         PdfPage* m_Page;
         PdfArray* m_annotArray;
     };

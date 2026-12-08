@@ -10,9 +10,21 @@
 #include "PdfDocument.h"
 #include "PdfFont.h"
 #include "PdfStringStream.h"
+#include <podofo/private/PdfArrayIndexing.h>
 
 using namespace std;
 using namespace PoDoFo;
+
+static uint64_t hashName(const string_view& name);
+static bool hasName(const PdfField& field, const string_view& name);
+
+// The indices of the fields in /Fields, by reference and by name
+struct PdfAcroForm::FieldIndex final
+{
+    PdfArrayIndexing References;
+    IndexHashTable Names;           // Built on demand
+    bool NamesIndexed = false;
+};
 
 // The AcroForm dict does NOT have a /Type key!
 PdfAcroForm::PdfAcroForm(PdfDocument& doc, PdfAcroFormDefaulAppearance defaultAppearance)
@@ -27,6 +39,8 @@ PdfAcroForm::PdfAcroForm(PdfObject& obj)
     : PdfDictionaryElement(obj), m_fieldArray(nullptr)
 {
 }
+
+PdfAcroForm::~PdfAcroForm() { }
 
 void PdfAcroForm::init(PdfAcroFormDefaulAppearance defaultAppearance)
 {
@@ -94,11 +108,10 @@ PdfField& PdfAcroForm::getField(unsigned index) const
 PdfField& PdfAcroForm::getField(const PdfReference& ref) const
 {
     const_cast<PdfAcroForm&>(*this).initFields();
-    auto found = m_fieldMap->find(ref);
-    if (found == m_fieldMap->end())
+    unsigned index;
+    if (!tryFindIndex(ref, index))
         PODOFO_RAISE_ERROR(PdfErrorCode::ValueOutOfRange);
 
-    unsigned index = found->second;
     PODOFO_ASSERT(index < m_Fields.size());
     auto ret = m_Fields[index].get();
     if (ret == nullptr)
@@ -117,7 +130,7 @@ void PdfAcroForm::RemoveFieldAt(unsigned index)
     promoteDirectEntries();
     m_fieldArray->RemoveAt(index);
     m_Fields.erase(m_Fields.begin() + index);
-    fixIndices(index);
+    reindexFields();
 
     // NOTE: No need to remove the object from the document
     // indirect object list: it will be garbage collected
@@ -126,17 +139,16 @@ void PdfAcroForm::RemoveFieldAt(unsigned index)
 void PdfAcroForm::RemoveField(const PdfReference& ref)
 {
     initFields();
-    auto found = m_fieldMap->find(ref);
-    if (found == m_fieldMap->end())
+    unsigned index;
+    if (!tryFindIndex(ref, index))
         return;
 
-    unsigned index = found->second;
     PODOFO_ASSERT(index < m_Fields.size());
     inlineFieldsArray();
     promoteDirectEntries();
     m_fieldArray->RemoveAt(index);
     m_Fields.erase(m_Fields.begin() + index);
-    fixIndices(index);
+    reindexFields();
 
     // NOTE: No need to remove the object from the document
     // indirect object list: it will be garbage collected
@@ -190,23 +202,24 @@ PdfField& PdfAcroForm::AddField(unique_ptr<PdfField>&& field)
         promoteDirectEntries();
     }
 
-    (*m_fieldMap)[field->GetObject().GetIndirectReference()] = (unsigned)m_Fields.size();
+    unsigned index = (unsigned)m_Fields.size();
     m_fieldArray->AddIndirectSafe(field->GetObject());
     m_Fields.push_back(std::move(field));
+    (void)m_fieldIndex->References.TryAdd(*m_fieldArray, index);
+    if (m_fieldIndex->NamesIndexed)
+        addName(index);
+
     return *m_Fields.back();
 }
 
 shared_ptr<PdfField> PdfAcroForm::GetFieldPtr(const PdfObject& obj)
 {
-    PODOFO_INVARIANT(m_fieldMap != nullptr);
+    PODOFO_INVARIANT(m_fieldIndex != nullptr);
     unsigned index;
     if (obj.IsIndirect())
     {
-        auto found = m_fieldMap->find(obj.GetIndirectReference());
-        if (found == m_fieldMap->end())
+        if (!tryFindIndex(obj.GetIndirectReference(), index))
             PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "The field is not listed in the AcroForm");
-
-        index = found->second;
     }
     else
     {
@@ -230,6 +243,31 @@ void PdfAcroForm::PromoteDirectFields()
 
     inlineFieldsArray();
     promoteDirectEntries();
+}
+
+PdfField* PdfAcroForm::FindField(const string_view& name)
+{
+    initFields();
+    if (!m_fieldIndex->NamesIndexed)
+        indexNames();
+
+    auto isMatch = [&](unsigned i)
+    {
+        return hasName(*m_Fields[i], name);
+    };
+    unsigned index;
+    if (!m_fieldIndex->Names.TryFind(hashName(name), isMatch, index))
+        return nullptr;
+
+    return m_Fields[index].get();
+}
+
+void PdfAcroForm::InvalidateFieldNames()
+{
+    if (m_fieldIndex == nullptr)
+        return;
+
+    m_fieldIndex->NamesIndexed = false;
 }
 
 void PdfAcroForm::SetNeedAppearances(bool needAppearances)
@@ -277,12 +315,12 @@ void PdfAcroForm::inlineFieldsArray()
 
 void PdfAcroForm::initFields()
 {
-    if (m_fieldMap != nullptr)
+    if (m_fieldIndex != nullptr)
         return;
 
     // The state is built in locals and committed at the end, so a throwing
     // entry doesn't leave the form half initialized
-    unique_ptr<FieldMap> fieldMap(new FieldMap());
+    unique_ptr<FieldIndex> fieldIndex(new FieldIndex());
     FieldList fields;
     auto fieldArray = getFieldArray();
     if (fieldArray != nullptr)
@@ -292,9 +330,7 @@ void PdfAcroForm::initFields()
         unsigned i = 0;
         for (auto obj : fieldArray->GetIndirectIterator())
         {
-            auto& ref = obj->GetIndirectReference();
-            // NOTE: Direct fields all share the 0 0 R reference
-            if (!fieldMap->try_emplace(ref, i).second && ref.IsIndirect())
+            if (!fieldIndex->References.TryAdd(*fieldArray, i))
             {
                 // A repeated reference is wrapped only once: the duplicate is a placeholder
                 fields.push_back(nullptr);
@@ -314,7 +350,7 @@ void PdfAcroForm::initFields()
         }
     }
 
-    m_fieldMap = std::move(fieldMap);
+    m_fieldIndex = std::move(fieldIndex);
     m_Fields = std::move(fields);
     m_fieldArray = fieldArray;
 }
@@ -324,9 +360,9 @@ void PdfAcroForm::initFields()
 // objects, as the specification requires, and the elements are rebound to them
 void PdfAcroForm::promoteDirectEntries()
 {
-    // Unresolved entries are keyed by the null reference, the smallest key. The entry
-    // is dropped after promotion and additions are always indirect, so this runs once
-    if (m_fieldMap->empty() || m_fieldMap->begin()->first.IsIndirect())
+    // Direct entries can come only from the loaded file, as additions are always
+    // indirect, so this runs once
+    if (!m_fieldIndex->References.HasDirectEntries())
         return;
 
     PODOFO_ASSERT(m_fieldArray->GetSize() == m_Fields.size());
@@ -342,34 +378,69 @@ void PdfAcroForm::promoteDirectEntries()
         }
     }
 
-    // Key the map again, as the promoted entries have their own references now
-    m_fieldMap->clear();
-    unsigned i = 0;
-    for (auto obj : m_fieldArray->GetIndirectIterator())
-    {
-        auto& ref = obj->GetIndirectReference();
-        if (ref.IsIndirect())
-            (void)m_fieldMap->try_emplace(ref, i);
-
-        i++;
-    }
+    // The promoted entries have their own references now
+    m_fieldIndex->References.Reset(*m_fieldArray);
 }
 
-void PdfAcroForm::fixIndices(unsigned index)
+bool PdfAcroForm::tryFindIndex(const PdfReference& ref, unsigned& index) const
 {
-    for (auto it = m_fieldMap->begin(); it != m_fieldMap->end(); )
+    if (m_fieldArray == nullptr)
+        return false;
+
+    return m_fieldIndex->References.TryFind(*m_fieldArray, ref, index);
+}
+
+// A removal shifts the indices of the following fields: the references
+// are indexed again, and the names on demand
+void PdfAcroForm::reindexFields()
+{
+    m_fieldIndex->References.Reset(*m_fieldArray);
+    m_fieldIndex->NamesIndexed = false;
+}
+
+void PdfAcroForm::indexNames()
+{
+    m_fieldIndex->Names.Reset((unsigned)m_Fields.size());
+    for (unsigned i = 0; i < m_Fields.size(); i++)
+        addName(i);
+
+    m_fieldIndex->NamesIndexed = true;
+}
+
+// Only the first field with a name is indexed, as it's the one a lookup finds
+void PdfAcroForm::addName(unsigned index)
+{
+    if (m_Fields[index] == nullptr)
+        return;
+
+    auto name = m_Fields[index]->GetNameRaw();
+    if (!name.has_value())
+        return;
+
+    auto str = name->GetString();
+    auto isMatch = [&](unsigned i)
     {
-        if (it->second == index)
-        {
-            // The entry of the removed slot: it exists also for placeholders
-            it = m_fieldMap->erase(it);
-            continue;
-        }
+        return hasName(*m_Fields[i], str);
+    };
+    unsigned found;
+    if (m_fieldIndex->Names.TryFind(hashName(str), isMatch, found))
+        return;
 
-        // Decrement indices where needed
-        if (it->second > index)
-            it->second--;
+    auto hashAt = [this](unsigned i)
+    {
+        auto fieldName = m_Fields[i]->GetNameRaw();
+        return hashName(fieldName.has_value() ? fieldName->GetString() : string_view());
+    };
+    m_fieldIndex->Names.Add(hashName(str), index, hashAt);
+}
 
-        it++;
-    }
+uint64_t hashName(const string_view& name)
+{
+    return std::hash<string_view>()(name);
+}
+
+bool hasName(const PdfField& field, const string_view& name)
+{
+    auto fieldName = field.GetNameRaw();
+    return fieldName.has_value() && *fieldName == name;
 }

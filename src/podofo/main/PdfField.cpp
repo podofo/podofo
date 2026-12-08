@@ -187,7 +187,7 @@ unique_ptr<PdfField> PdfField::createChildField(PdfPage* page, const Rect& rect)
         // enough to create a widget annotation. It will be
         // linked to the parent field below
         auto& widget = static_cast<PdfAnnotationWidget&>(page->GetAnnotations().CreateAnnot(PdfAnnotationType::Widget, rect));
-        ret = createField(widget, m_FieldType, GetPtr(), false);
+        ret = createField(widget, m_FieldType, GetPtr());
     }
 
     return ret;
@@ -202,26 +202,19 @@ PdfField& PdfField::Create(const string_view& name,
     auto acroForm = doc.GetAcroForm();
     if (acroForm != nullptr)
     {
-        for (auto field : *acroForm)
-        {
-            // Find a candidate parent with same name and type
-            auto fieldName = field->GetNameRaw();
-            if (fieldName.has_value() && *fieldName == name)
-            {
-                if (field->GetType() != type)
-                    PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidKey, "Found field with same name and different type");
-
-                candidateParent = field;
-                break;
-            }
-        }
+        // Find a candidate parent with same name and type
+        candidateParent = acroForm->FindField(name);
+        if (candidateParent != nullptr && candidateParent->GetType() != type)
+            PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidKey, "Found field with same name and different type");
     }
 
     shared_ptr<PdfField> newField;
     if (candidateParent == nullptr)
     {
-        newField = createField(widget, type, nullptr, true);
+        newField = createField(widget, type, nullptr);
+        // The name is set before the insertion, so the AcroForm indexes it
         newField->setName(name);
+        (void)doc.GetOrCreateAcroForm().CreateField(newField->GetObject(), type);
         newField->ensureAccessibilityIfNeeded(name);
     }
     else
@@ -245,7 +238,7 @@ PdfField& PdfField::Create(const string_view& name,
             candidateParent = &actualParent;
         }
 
-        newField = createField(widget, type, candidateParent->GetPtr(), false);
+        newField = createField(widget, type, candidateParent->GetPtr());
         linkFieldObjectToParent(newField, *candidateParent, parentKeys, false, false);
     }
 
@@ -323,7 +316,7 @@ unique_ptr<PdfField> PdfField::createField(PdfAcroForm& acroform, PdfFieldType t
 }
 
 unique_ptr<PdfField> PdfField::createField(PdfAnnotationWidget& widget,
-    PdfFieldType type, shared_ptr<PdfField>&& parent, bool insertInAcroform)
+    PdfFieldType type, shared_ptr<PdfField>&& parent)
 {
     unique_ptr<PdfField> ret;
     switch (type)
@@ -352,9 +345,6 @@ unique_ptr<PdfField> PdfField::createField(PdfAnnotationWidget& widget,
         default:
             PODOFO_RAISE_ERROR(PdfErrorCode::InternalLogic);
     }
-
-    if (insertInAcroform)
-        (void)widget.GetDocument().GetOrCreateAcroForm().CreateField(ret->GetObject(), ret->GetType());
 
     return ret;
 }
@@ -684,6 +674,10 @@ void PdfField::SetName(nullable<const PdfString&> name)
     {
         GetDictionary().RemoveKey("T");
     }
+
+    auto acroForm = GetDocument().GetAcroForm();
+    if (acroForm != nullptr)
+        acroForm->InvalidateFieldNames();
 }
 
 void PdfField::setName(const PdfString& name)

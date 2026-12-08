@@ -6,6 +6,7 @@
 #include "PdfPage.h"
 #include "PdfAnnotationWidget.h"
 #include "PdfMath.h"
+#include <podofo/private/PdfArrayIndexing.h>
 
 using namespace std;
 using namespace PoDoFo;
@@ -14,6 +15,8 @@ PdfAnnotationCollection::PdfAnnotationCollection(PdfPage& page)
     : m_Page(&page), m_annotArray(nullptr)
 {
 }
+
+PdfAnnotationCollection::~PdfAnnotationCollection() { }
 
 PdfAnnotation& PdfAnnotationCollection::CreateAnnot(PdfAnnotationType annotType, const Rect& rect)
 {
@@ -51,7 +54,8 @@ void PdfAnnotationCollection::RemoveAnnotAt(unsigned index)
     promoteDirectEntries();
     m_annotArray->RemoveAt(index);
     m_Annots.erase(m_Annots.begin() + index);
-    fixIndices(index);
+    // The following indices are shifted
+    m_annotIndexing->Reset(*m_annotArray);
 
     // NOTE: No need to remove the object from the document
     // indirect object list: it will be garbage collected
@@ -60,17 +64,17 @@ void PdfAnnotationCollection::RemoveAnnotAt(unsigned index)
 void PdfAnnotationCollection::RemoveAnnot(const PdfReference& ref)
 {
     initAnnotations();
-    auto found = m_annotMap->find(ref);
-    if (found == m_annotMap->end())
+    unsigned index;
+    if (!tryFindIndex(ref, index))
         return;
 
-    unsigned index = found->second;
     PODOFO_ASSERT(index < m_Annots.size());
     inlineAnnotationArray();
     promoteDirectEntries();
     m_annotArray->RemoveAt(index);
     m_Annots.erase(m_Annots.begin() + index);
-    fixIndices(index);
+    // The following indices are shifted
+    m_annotIndexing->Reset(*m_annotArray);
 
     // NOTE: No need to remove the object from the document
     // indirect object list: it will be garbage collected
@@ -119,10 +123,11 @@ PdfAnnotation& PdfAnnotationCollection::addAnnotation(unique_ptr<PdfAnnotation>&
         promoteDirectEntries();
     }
 
-    (*m_annotMap)[annot->GetObject().GetIndirectReference()] = (unsigned)m_Annots.size();
+    unsigned index = (unsigned)m_Annots.size();
     m_annotArray->AddIndirectSafe(annot->GetObject());
     auto ret = annot.get();
     m_Annots.push_back(std::move(annot));
+    (void)m_annotIndexing->TryAdd(*m_annotArray, index);
     return *ret;
 }
 
@@ -142,9 +147,9 @@ void PdfAnnotationCollection::inlineAnnotationArray()
 // objects, as the specification requires, and the elements are rebound to them
 void PdfAnnotationCollection::promoteDirectEntries()
 {
-    // Unresolved entries are keyed by the null reference, the smallest key. The entry
-    // is dropped after promotion and additions are always indirect, so this runs once
-    if (m_annotMap->empty() || m_annotMap->begin()->first.IsIndirect())
+    // Direct entries can come only from the loaded file, as additions are always
+    // indirect, so this runs once
+    if (!m_annotIndexing->HasDirectEntries())
         return;
 
     PODOFO_ASSERT(m_annotArray->GetSize() == m_Annots.size());
@@ -171,17 +176,8 @@ void PdfAnnotationCollection::promoteDirectEntries()
         }
     }
 
-    // Key the map again, as the promoted entries have their own references now
-    m_annotMap->clear();
-    unsigned i = 0;
-    for (auto obj : m_annotArray->GetIndirectIterator())
-    {
-        auto& ref = obj->GetIndirectReference();
-        if (ref.IsIndirect())
-            (void)m_annotMap->try_emplace(ref, i);
-
-        i++;
-    }
+    // The promoted entries have their own references now
+    m_annotIndexing->Reset(*m_annotArray);
 }
 
 PdfArray* PdfAnnotationCollection::getAnnotationsArray() const
@@ -209,11 +205,10 @@ PdfAnnotation& PdfAnnotationCollection::getAnnotAt(unsigned index) const
 PdfAnnotation& PdfAnnotationCollection::getAnnot(const PdfReference& ref) const
 {
     const_cast<PdfAnnotationCollection&>(*this).initAnnotations();
-    auto found = m_annotMap->find(ref);
-    if (found == m_annotMap->end())
+    unsigned index;
+    if (!tryFindIndex(ref, index))
         PODOFO_RAISE_ERROR(PdfErrorCode::ValueOutOfRange);
 
-    unsigned index = found->second;
     PODOFO_ASSERT(index < m_Annots.size());
     auto ret = m_Annots[index].get();
     if (ret == nullptr)
@@ -224,12 +219,12 @@ PdfAnnotation& PdfAnnotationCollection::getAnnot(const PdfReference& ref) const
 
 void PdfAnnotationCollection::initAnnotations()
 {
-    if (m_annotMap != nullptr)
+    if (m_annotIndexing != nullptr)
         return;
 
     // The state is built in locals and committed at the end, so a throwing
     // entry doesn't leave the collection half initialized
-    unique_ptr<AnnotationMap> annotMap(new AnnotationMap());
+    unique_ptr<PdfArrayIndexing> annotIndexing(new PdfArrayIndexing());
     AnnotationList annots;
     auto annotArray = getAnnotationsArray();
     if (annotArray != nullptr)
@@ -239,9 +234,7 @@ void PdfAnnotationCollection::initAnnotations()
         unsigned i = 0;
         for (auto obj : annotArray->GetIndirectIterator())
         {
-            auto& ref = obj->GetIndirectReference();
-            // NOTE: Direct annotations all share the 0 0 R reference
-            if (!annotMap->try_emplace(ref, i).second && ref.IsIndirect())
+            if (!annotIndexing->TryAdd(*annotArray, i))
             {
                 // A repeated reference is wrapped only once: the duplicate is a placeholder
                 annots.push_back(nullptr);
@@ -261,26 +254,15 @@ void PdfAnnotationCollection::initAnnotations()
         }
     }
 
-    m_annotMap = std::move(annotMap);
+    m_annotIndexing = std::move(annotIndexing);
     m_Annots = std::move(annots);
     m_annotArray = annotArray;
 }
 
-void PdfAnnotationCollection::fixIndices(unsigned index)
+bool PdfAnnotationCollection::tryFindIndex(const PdfReference& ref, unsigned& index) const
 {
-    for (auto it = m_annotMap->begin(); it != m_annotMap->end(); )
-    {
-        if (it->second == index)
-        {
-            // The entry of the removed slot: it exists also for placeholders
-            it = m_annotMap->erase(it);
-            continue;
-        }
+    if (m_annotArray == nullptr)
+        return false;
 
-        // Decrement indices where needed
-        if (it->second > index)
-            it->second--;
-
-        it++;
-    }
+    return m_annotIndexing->TryFind(*m_annotArray, ref, index);
 }

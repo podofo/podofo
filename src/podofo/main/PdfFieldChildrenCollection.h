@@ -11,6 +11,7 @@ namespace PoDoFo
 {
     class PdfField;
     class PdfPage;
+    class PdfArrayIndexing;
 
     class PODOFO_API PdfFieldChildrenCollectionBase
     {
@@ -20,6 +21,8 @@ namespace PoDoFo
         PdfFieldChildrenCollectionBase(PdfField& field);
 
     public:
+        ~PdfFieldChildrenCollectionBase();
+
         PdfField& CreateChild();
         PdfField& CreateChild(PdfPage& page, const Rect& rect);
 
@@ -124,14 +127,11 @@ namespace PoDoFo
         void promoteDirectEntries();
         PdfField& getFieldAt(unsigned index) const;
         PdfField& getField(const PdfReference& ref) const;
-        void fixIndices(unsigned index);
-
-    private:
-        using FieldMap = std::map<PdfReference, unsigned>;
+        bool tryFindIndex(const PdfReference& ref, unsigned& index) const;
 
     private:
         FieldList m_Fields;
-        FieldMap m_fieldMap;
+        std::unique_ptr<PdfArrayIndexing> m_kidsIndexing;
         PdfField* m_field;
         PdfArray* m_kidsArray;
     };
