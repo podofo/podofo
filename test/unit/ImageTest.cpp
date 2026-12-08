@@ -9,6 +9,14 @@ using namespace PoDoFo;
 
 #include <podofo/private/OpenSSLInternal.h>
 
+// NOTE: Decoders such as IJG libjpeg and libjpeg-turbo produce slightly
+// different pixels: measured 38.5 dB on "ReferenceImage.jpg"
+constexpr double JPEG_MIN_PSNR = 30;
+
+// Compare with "ReferenceImage.ppm": exactly or, when minPsnr is not 0, with
+// the given minimum PSNR in dB, to tolerate different lossy decoders output
+static void checkReferenceImage(const charbuff& ppmbuffer, double minPsnr = 0);
+
 TEST_CASE("TestImage1")
 {
     PdfMemDocument doc;
@@ -53,17 +61,10 @@ TEST_CASE("TestImage2")
     TestUtils::SaveFramePPM(ppmbuffer, buffer.data(),
         PdfPixelFormat::BGRA, image->GetWidth(), image->GetHeight());
 
-#ifdef PODOFO_PLAYGROUND
-    // NOTE: The following check may file using different,
-    // jpeg libraries such as libjpeg-turbo
-    string expectedImage;
-    TestUtils::ReadTestInputFileTo(expectedImage, "ReferenceImage.ppm");
-
-    REQUIRE(ppmbuffer == expectedImage);
-#endif // PODOFO_PLAYGROUND
+    checkReferenceImage(ppmbuffer, JPEG_MIN_PSNR);
 }
 
-static void testReferenceImage(const PdfDocument& doc)
+static void testReferenceImage(const PdfDocument& doc, double minPsnr = 0)
 {
     auto& page = doc.GetPages().GetPageAt(0);
     auto resources = page.GetResources().GetResourceIterator(PdfResourceType::XObject);
@@ -78,10 +79,7 @@ static void testReferenceImage(const PdfDocument& doc)
         TestUtils::SaveFramePPM(ppmbuffer, buffer.data(),
             PdfPixelFormat::BGRA, image->GetWidth(), image->GetHeight());
 
-        string expectedImage;
-        TestUtils::ReadTestInputFileTo(expectedImage, "ReferenceImage.ppm");
-
-        REQUIRE(ppmbuffer == expectedImage);
+        checkReferenceImage(ppmbuffer, minPsnr);
         return;
     }
 
@@ -142,15 +140,11 @@ TEST_CASE("TestImage4")
         doc.Save(outputFile);
     }
 
-#ifdef PODOFO_PLAYGROUND
-    // NOTE: The following check may fail using different,
-    // jpeg libraries such as libjpeg-turbo
     {
         PdfMemDocument doc;
         doc.Load(outputFile);
-        testReferenceImage(doc);
+        testReferenceImage(doc, JPEG_MIN_PSNR);
     }
-#endif // PODOFO_PLAYGROUND
 }
 
 // TODO: Hash test
@@ -587,4 +581,38 @@ TEST_CASE("TestXObjectFromObjectConflictingType")
     unique_ptr<const PdfXObjectForm> constForm;
     REQUIRE(PdfXObject::TryCreateFromObject(form->GetObject(), constForm));
     REQUIRE(constForm->GetType() == PdfXObjectType::Form);
+}
+
+// Check the reference with a threshold Peak signal-to-noise ratio.
+// The higher PSNR computed, the better
+void checkReferenceImage(const charbuff& ppmbuffer, double minPsnr)
+{
+    string expectedImage;
+    TestUtils::ReadTestInputFileTo(expectedImage, "ReferenceImage.ppm");
+    if (minPsnr == 0)
+    {
+        REQUIRE(ppmbuffer == expectedImage);
+        return;
+    }
+
+    // NOTE: The header must match exactly, the pixel data is compared by PSNR
+    REQUIRE(ppmbuffer.size() == expectedImage.size());
+    size_t dataOffset = expectedImage.find("ENDHDR\n");
+    REQUIRE(dataOffset != string::npos);
+    dataOffset += 7;
+    REQUIRE(std::memcmp(ppmbuffer.data(), expectedImage.data(), dataOffset) == 0);
+
+    double mse = 0;
+    for (size_t i = dataOffset; i < expectedImage.size(); i++)
+    {
+        double diff = (double)(unsigned char)ppmbuffer[i] - (double)(unsigned char)expectedImage[i];
+        mse += diff * diff;
+    }
+    mse /= expectedImage.size() - dataOffset;
+    if (mse == 0)
+        return;
+
+    double psnr = 10 * std::log10(255.0 * 255.0 / mse);
+    INFO("PSNR: " << psnr << " dB");
+    REQUIRE(psnr >= minPsnr);
 }
