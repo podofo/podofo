@@ -1650,7 +1650,7 @@ unsigned char utls::GetCharCodeSize(unsigned code)
 
 unsigned utls::GetCharCodeMaxValue(unsigned char codeSize)
 {
-    return (unsigned)(std::pow(2, codeSize * CHAR_BIT)) - 1;
+    return (unsigned)(((uint64_t)1 << (codeSize * CHAR_BIT)) - 1);
 }
 
 unsigned utls::FSSUTFEncode(unsigned codePoint)
