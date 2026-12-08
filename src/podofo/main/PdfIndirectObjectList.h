@@ -117,7 +117,8 @@ public:
     /// @returns a list of free references in this vector
     inline const PdfFreeObjectList& GetFreeObjects() const { return m_FreeObjects; }
 
-    inline const PdfObjectNumSet& GetUnavailableObjects() const { return m_UnavailableObjects; }
+    /// @returns the object numbers that can't be used for new objects
+    const PdfObjectNumSet& GetUnavailableObjects() const;
 
     /// @returns a reference to the owner document
     inline PdfDocument& GetDocument() const { return *m_Document; }
@@ -253,6 +254,12 @@ private:
 
     void AddUnavailableObject(uint32_t objNum);
 
+    /// Like AddUnavailableObject, but not tracked in the free objects delta
+    /// @remarks To be used while loading, as the loaded entries are not an incremental update
+    void AddUnavailableObjectNoDelta(uint32_t objNum);
+
+    bool IsUnavailableObject(uint32_t objNum) const;
+
     /// Add the reference object number as an object stream
     /// @remarks These objects are usually compressed and can't be removed,
     /// that's why the generation number is irrelevant. The object must exist,
@@ -323,7 +330,10 @@ private:
     ObjectList m_Objects;
     unsigned m_LastObjectNumber;
     PdfFreeObjectList m_FreeObjects;
-    PdfObjectNumSet m_UnavailableObjects;
+    // NOTE: Sparse cross-reference tables can make most object numbers unavailable,
+    // the set is built only on request from the bits
+    std::vector<bool> m_unavailableObjects;
+    mutable std::unique_ptr<PdfObjectNumSet> m_unavailableObjectsSet;
     PdfObjectNumSet m_freeObjectsDelta;
     PdfObjectNumSet m_compressedObjectStreams;
 

@@ -956,7 +956,7 @@ void PdfParser::ReadObjectsInternal(InputStreamDevice& device)
                                 obj->GetIndirectReference().ObjectNumber(),
                                 obj->GetIndirectReference().GenerationNumber(),
                                 entry.Offset, i);
-                            m_Objects->AddUnavailableObject(i);
+                            m_Objects->AddUnavailableObjectNoDelta(i);
                         }
                     }
                     else if (entry.Generation == 0)
@@ -975,7 +975,7 @@ void PdfParser::ReadObjectsInternal(InputStreamDevice& device)
                         {
                             PoDoFo::LogMessage(PdfLogSeverity::Warning,
                                 "Treating object {} 0 R as a unavailable object", i);
-                            m_Objects->AddUnavailableObject(i);
+                            m_Objects->AddUnavailableObjectNoDelta(i);
                         }
                     }
                     break;
@@ -992,7 +992,7 @@ void PdfParser::ReadObjectsInternal(InputStreamDevice& device)
 
                         PoDoFo::LogMessage(PdfLogSeverity::Warning,
                             "Found free object {} with generation number > 65535", i);
-                        m_Objects->AddUnavailableObject(i);
+                        m_Objects->AddUnavailableObjectNoDelta(i);
                         break;
                     }
 
@@ -1006,7 +1006,7 @@ void PdfParser::ReadObjectsInternal(InputStreamDevice& device)
 
                         PoDoFo::LogMessage(PdfLogSeverity::Warning,
                             "Skipped free object entry {} with generation number 0", i);
-                        m_Objects->AddUnavailableObject(i);
+                        m_Objects->AddUnavailableObjectNoDelta(i);
                         break;
                     }
 
@@ -1034,7 +1034,7 @@ void PdfParser::ReadObjectsInternal(InputStreamDevice& device)
             // (especially Illustrator) but Acrobat still accepts them. I've seen XRefs
             // where some object-numbers are altogether missing and multiple XRefs where
             // the link list is broken.
-            m_Objects->AddUnavailableObject(i);
+            m_Objects->AddUnavailableObjectNoDelta(i);
         }
     }
 
