@@ -673,7 +673,7 @@ static int addStems(t2cCtx h, int vert) {
 
     /* Compute mask length and unused bit mask */
     h->mask.length = (short)((h->stems.cnt + 7) / 8);
-    h->mask.unused = ~(~0 << (h->mask.length * 8 - h->stems.cnt));
+    h->mask.unused = ~(~0u << (h->mask.length * 8 - h->stems.cnt));
 
     return 0;
 }
