@@ -2308,6 +2308,41 @@ startxref
     ASSERT_THROW_WITH_ERROR_CODE(doc.LoadFromBuffer(zeroWidthPdf, PdfLoadOptions::SkipXRefRecovery), PdfErrorCode::InvalidXRefStream);
 }
 
+TEST_CASE("TestXRefEmptySubsection")
+{
+    static string_view emptySubsectionPdf =
+        "%PDF-1.7\n"
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+        "xref\n"
+        "0 3\n"
+        "0000000000 65535 f\r\n"
+        "0000000009 00000 n\r\n"
+        "0000000058 00000 n\r\n"
+        "998000 0\n"
+        "trailer\n<< /Size 3 /Root 1 0 R >>\n"
+        "startxref\n110\n%%EOF";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(emptySubsectionPdf, PdfLoadOptions::SkipXRefRecovery);
+    REQUIRE(doc.GetObjects().GetLastObjectNumber() == 2);
+}
+
+TEST_CASE("TestXRefStreamEmptySubsection")
+{
+    static string_view emptySubsectionPdf =
+        "%PDF-1.5\n"
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+        "3 0 obj\n<< /Type /XRef /Size 4 /W [1 1 0] /Index [0 4 998000 0] /Root 1 0 R /Length 8 >>\n"
+        "stream\n\x00\x00\x01\x09\x01\x3a\x01\x6e\nendstream\nendobj\n"
+        "startxref\n110\n%%EOF"sv;
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(emptySubsectionPdf, PdfLoadOptions::SkipXRefRecovery);
+    REQUIRE(doc.GetObjects().GetLastObjectNumber() == 3);
+}
+
 void PdfParserTest::TestInvalidXRefEntries()
 {
     auto currentLogSeverity = PdfCommon::GetMaxLoggingSeverity();

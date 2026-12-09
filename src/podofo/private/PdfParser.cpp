@@ -623,6 +623,10 @@ void PdfParser::ReadXRefSubsection(InputStreamDevice& device, int64_t& firstObje
     if (!(first + count).AssignIfValid(&newSize))
         PODOFO_RAISE_ERROR_INFO(PdfErrorCode::ValueOutOfRange, "ReadXRefSubsection: Object count has reached maximum allowed size");
 
+    // An empty subsection must not enlarge the table up to its first object number
+    if (objectCount == 0)
+        return;
+
     m_entries.Enlarge(newSize);
 
     // consume all whitespaces
