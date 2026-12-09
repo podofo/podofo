@@ -501,9 +501,9 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
             data[0] = 0;
             data[1] = 0;
             data[2] = 0;
-            data[3] = static_cast<char> (m_AlternateColor.GetRed() * 255);
-            data[4] = static_cast<char> (m_AlternateColor.GetGreen() * 255);
-            data[5] = static_cast<char> (m_AlternateColor.GetBlue() * 255);
+            data[3] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetRed() * 255));
+            data[4] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetGreen() * 255));
+            data[5] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetBlue() * 255));
     
             PdfArray range;
             range.Add(static_cast<int64_t>(0));
@@ -534,10 +534,10 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
             data[1] = 0;
             data[2] = 0;
             data[3] = 0;
-            data[4] = static_cast<char> (m_AlternateColor.GetCyan() * 255);
-            data[5] = static_cast<char> (m_AlternateColor.GetMagenta() * 255);
-            data[6] = static_cast<char> (m_AlternateColor.GetYellow() * 255);
-            data[7] = static_cast<char> (m_AlternateColor.GetBlack() * 255);
+            data[4] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetCyan() * 255));
+            data[5] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetMagenta() * 255));
+            data[6] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetYellow() * 255));
+            data[7] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetBlack() * 255));
     
             PdfArray range;
             range.Add(static_cast<int64_t>(0));
