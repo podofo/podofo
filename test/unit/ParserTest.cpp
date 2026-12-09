@@ -52,6 +52,7 @@ namespace PoDoFo
         static void TestNestedDictionaries();
         static void TestInvalidXRefEntries();
         static void TestCollectGarbageMissingObjectStream();
+        static void TestUnavailableObjects();
 
         void ReadXRefContents(size_t offset, bool skipFollowPrevious)
         {
@@ -110,6 +111,7 @@ METHOD_AS_TEST_CASE(PdfParserTest::TestNestedArrays, "TestNestedArrays");
 METHOD_AS_TEST_CASE(PdfParserTest::TestNestedDictionaries, "TestNestedDictionaries");
 METHOD_AS_TEST_CASE(PdfParserTest::TestInvalidXRefEntries, "TestInvalidXRefEntries");
 METHOD_AS_TEST_CASE(PdfParserTest::TestCollectGarbageMissingObjectStream, "TestCollectGarbageMissingObjectStream");
+METHOD_AS_TEST_CASE(PdfParserTest::TestUnavailableObjects, "TestUnavailableObjects");
 
 TEST_CASE("TestRemoveStream")
 {
@@ -2306,6 +2308,34 @@ startxref
 
     PdfMemDocument doc;
     ASSERT_THROW_WITH_ERROR_CODE(doc.LoadFromBuffer(zeroWidthPdf, PdfLoadOptions::SkipXRefRecovery), PdfErrorCode::InvalidXRefStream);
+}
+
+void PdfParserTest::TestUnavailableObjects()
+{
+    // Objects 3-5 are missing from the xref, object 6 reached the maximum generation
+    static string_view sparsePdf =
+        "%PDF-1.4\n"
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+        "xref\n"
+        "0 3\n"
+        "0000000000 65535 f\r\n"
+        "0000000009 00000 n\r\n"
+        "0000000058 00000 n\r\n"
+        "6 1\n"
+        "0000000000 65535 f\r\n"
+        "trailer\n<< /Size 7 /Root 1 0 R >>\n"
+        "startxref\n110\n%%EOF"sv;
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(sparsePdf, PdfLoadOptions::SkipXRefRecovery);
+    auto& objects = doc.GetObjects();
+    auto& unavailable = objects.GetUnavailableObjects();
+    REQUIRE(unavailable == PdfObjectNumSet{ 3, 4, 5, 6 });
+
+    objects.AddUnavailableObject(9);
+    REQUIRE(unavailable == PdfObjectNumSet{ 3, 4, 5, 6, 9 });
+    REQUIRE(objects.CreateDictionaryObject().GetIndirectReference().ObjectNumber() == 10);
 }
 
 void PdfParserTest::TestInvalidXRefEntries()
