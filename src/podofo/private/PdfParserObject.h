@@ -20,16 +20,16 @@ class PdfParserObject : public PdfObject
 private:
     /// Parse the object data from the given file handle starting at
     /// the current position.
-    /// @param doc document where to resolve object references
+    /// @param doc document where to resolve object references, or nullptr
     /// @param device an open reference counted input device which is positioned in
     ///                 front of the object which is going to be parsed.
     /// @param offset the position in the device from which the object shall be read
     ///                 if offset == -1, the object will be read from the current
     ///                 position in the file.
-    PdfParserObject(PdfDocument& doc, const PdfReference& indirectReference,
+    PdfParserObject(PdfDocument* doc, const PdfReference& indirectReference,
         InputStreamDevice& device, ssize_t offset);
     /// @remarks This constructor is reserved for legacy trailers (preceded by token "trailer")
-    PdfParserObject(PdfDocument& doc, InputStreamDevice& device, ssize_t offset);
+    PdfParserObject(PdfDocument* doc, InputStreamDevice& device, ssize_t offset);
 
     PdfParserObject(InputStreamDevice& device, const PdfReference& indirectReference, ssize_t offset);
 

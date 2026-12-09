@@ -27,15 +27,15 @@ using namespace std;
 static size_t determineStreamSize(InputStreamDevice& device, size_t streamOffset);
 static bool readObjectStreamEnd(int ch, unsigned& cursoridx, EndStreamToken& endStreamWord);
 
-PdfParserObject::PdfParserObject(PdfDocument& doc, const PdfReference& indirectReference, InputStreamDevice& device, ssize_t offset)
-    : PdfParserObject(&doc, indirectReference, device, offset, false)
+PdfParserObject::PdfParserObject(PdfDocument* doc, const PdfReference& indirectReference, InputStreamDevice& device, ssize_t offset)
+    : PdfParserObject(doc, indirectReference, device, offset, false)
 {
     if (!indirectReference.IsIndirect())
         PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "Indirect reference must be valid");
 }
 
-PdfParserObject::PdfParserObject(PdfDocument& doc, InputStreamDevice& device, ssize_t offset)
-    : PdfParserObject(&doc, PdfReference(), device, offset, true)
+PdfParserObject::PdfParserObject(PdfDocument* doc, InputStreamDevice& device, ssize_t offset)
+    : PdfParserObject(doc, PdfReference(), device, offset, true)
 {
 }
 
