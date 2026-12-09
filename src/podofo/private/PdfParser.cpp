@@ -83,8 +83,10 @@ void PdfParser::Parse(InputStreamDevice& device)
     {
         // If this is being called from a constructor then the
         // destructor will not be called
+        // The recovery starts after the header: without one it isn't attempted
         if (e.GetCode() == PdfErrorCode::MaxRecursionReached
             || e.GetCode() == PdfErrorCode::InvalidPassword
+            || m_PdfVersion == PdfVersion::Unknown
             || m_SkipXRefRecovery || !tryRebuildCrossReference(device))
         {
             throw;
