@@ -474,8 +474,9 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
         case PdfColorSpaceType::DeviceGray:
         {
             char data[1 * 2];
-            data[0] = 0;
-            data[1] = static_cast<char> (m_AlternateColor.GetGrayScale());
+            // Tint 0 is no colorant, i.e. white
+            data[0] = static_cast<char>(0xFF);
+            data[1] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetGrayScale() * 255));
     
             PdfArray range;
             range.Add(static_cast<int64_t>(0));
@@ -498,9 +499,10 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
         case PdfColorSpaceType::DeviceRGB:
         {
             char data[3 * 2];
-            data[0] = 0;
-            data[1] = 0;
-            data[2] = 0;
+            // Tint 0 is no colorant, i.e. white
+            data[0] = static_cast<char>(0xFF);
+            data[1] = static_cast<char>(0xFF);
+            data[2] = static_cast<char>(0xFF);
             data[3] = static_cast<char> (m_AlternateColor.GetRed() * 255);
             data[4] = static_cast<char> (m_AlternateColor.GetGreen() * 255);
             data[5] = static_cast<char> (m_AlternateColor.GetBlue() * 255);
