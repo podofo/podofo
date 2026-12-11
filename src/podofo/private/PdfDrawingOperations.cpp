@@ -13,6 +13,9 @@ constexpr unsigned BEZIER_POINTS = 13;
 // 4/3 * (1-cos 45<-,A0<-(B)/sin 45<-,A0<-(B = 4/3 * sqrt(2) - 1
 constexpr double ARC_MAGIC = 0.552284749;
 
+// Smaller angles are considered null when drawing arcs
+constexpr double ANGLE_EPSILON = 1e-9;
+
 static void convertRectToBezier(double x, double y, double width, double height, double pointsX[], double pointsY[]);
 static void writeColorComponents(PdfStringStream& stream, const cspan<double>& components);
 static void writeName(PdfStringStream& stream, const PdfName& name);
@@ -32,10 +35,20 @@ void PoDoFo::WriteArcTo(PdfStringStream& stream, double x0, double y0, double x1
     double x1_2 = x2 - x1;
     double y1_2 = y2 - y1;
 
-    // Compute the tangent points
     double norm1 = std::sqrt(x1_0 * x1_0 + y1_0 * y1_0);
     double norm2 = std::sqrt(x1_2 * x1_2 + y1_2 * y1_2);
 
+    // Like HTML5 canvas, draw a line to (x1, y1) when coincident
+    // or collinear points or a zero radius define no arc
+    if (radius == 0 || std::abs(x1_0 * y1_2 - y1_0 * x1_2) <= ANGLE_EPSILON * norm1 * norm2)
+    {
+        PoDoFo::WriteOperator_l(stream, x1, y1);
+        currP.X = x1;
+        currP.Y = y1;
+        return;
+    }
+
+    // Compute the tangent points
     double x1t = x1 + x1_0 / norm1 * radius;
     double y1t = y1 + y1_0 / norm1 * radius;
     double x2t = x1 + x1_2 / norm2 * radius;
@@ -90,8 +103,7 @@ void PoDoFo::WriteArc(PdfStringStream& stream, double x, double y, double radius
 
     // Control points can't be reliably computed for negligible angles,
     // eg. left by rounding: draw no curves
-    constexpr double AngleEpsilon = 1e-9;
-    if (angleDiff < AngleEpsilon)
+    if (angleDiff < ANGLE_EPSILON)
         angleDiff = 0;
 
     if (clockWise)

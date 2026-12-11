@@ -1080,3 +1080,25 @@ TEST_CASE("TestPainterPathArcZeroRadius")
     path.AddArc(10, 20, 0, 0, 1, false);
     REQUIRE(path.GetContent() == "10 20 m\n10 20 l\n10 20 10 20 10 20 c\n");
 }
+
+TEST_CASE("TestPainterPathArcToDegenerate")
+{
+    // Like HTML5 canvas arcTo(), draw a line to (x1, y1) when no arc is defined
+    PdfPainterPath path;
+    path.MoveTo(0, 0);
+    path.AddArcTo(0, 0, 10, 10, 5);
+    path.AddArcTo(10, 10, 10, 10, 5);
+    path.AddArcTo(20, 20, 30, 30, 5);
+    path.AddArcTo(40, 20, 50, 10, 0);
+    REQUIRE(path.GetContent() == "0 0 m\n0 0 l\n10 10 l\n20 20 l\n40 20 l\n");
+    REQUIRE(path.GetCurrentPoint() == Vector2(40, 20));
+}
+
+TEST_CASE("TestPainterPathArcToCollinearRounded")
+{
+    // The points are collinear, but not exactly because of rounding
+    PdfPainterPath path;
+    path.MoveTo(0, 0);
+    path.AddArcTo(10.1, 20.3, 30.3, 60.9, 5);
+    REQUIRE(path.GetContent() == "0 0 m\n10.1 20.3 l\n");
+}
