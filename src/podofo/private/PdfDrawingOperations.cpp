@@ -15,6 +15,7 @@ constexpr double ARC_MAGIC = 0.552284749;
 
 static void convertRectToBezier(double x, double y, double width, double height, double pointsX[], double pointsY[]);
 static void writeColorComponents(PdfStringStream& stream, const cspan<double>& components);
+static void writeName(PdfStringStream& stream, const string_view& name);
 static double normalizeAngle(double alpha);
 static void getCirclePoint(double cx, double cy, double radius, double alpha, double& x, double& y);
 static void getArcBezierControlPoints(double cx, double cy, double x0, double y0, double x3, double y3,
@@ -266,38 +267,48 @@ void PoDoFo::WriteOperator_WStar(PdfStringStream& stream)
 
 void PoDoFo::WriteOperator_MP(PdfStringStream& stream, const string_view& tag)
 {
-    stream << '/' << tag << " MP\n";
+    writeName(stream, tag);
+    stream << " MP\n";
 }
 
 void PoDoFo::WriteOperator_DP(PdfStringStream& stream, const string_view& tag, const PdfDictionary& properties)
 {
     charbuff buffer;
-    stream << '/' << tag << ' ';
+    writeName(stream, tag);
+    stream << ' ';
     properties.Write(stream, PdfWriteFlags::None, { }, buffer);
     stream << " DP\n";
 }
 
 void PoDoFo::WriteOperator_DP(PdfStringStream& stream, const string_view& tag, const string_view& propertyDictName)
 {
-    stream << '/' << tag << ' ' << '/' << propertyDictName << " DP\n";
+    writeName(stream, tag);
+    stream << ' ';
+    writeName(stream, propertyDictName);
+    stream << " DP\n";
 }
 
 void PoDoFo::WriteOperator_BMC(PdfStringStream& stream, const string_view& tag)
 {
-    stream << '/' << tag << " BMC\n";
+    writeName(stream, tag);
+    stream << " BMC\n";
 }
 
 void PoDoFo::WriteOperator_BDC(PdfStringStream& stream, const string_view& tag, const PdfDictionary& properties)
 {
     charbuff buffer;
-    stream << '/' << tag << ' ';
+    writeName(stream, tag);
+    stream << ' ';
     properties.Write(stream, PdfWriteFlags::None, { }, buffer);
     stream << " BDC\n";
 }
 
 void PoDoFo::WriteOperator_BDC(PdfStringStream& stream, const string_view& tag, const string_view& propertyDictName)
 {
-    stream << '/' << tag << ' ' << '/' << propertyDictName << " BDC\n";
+    writeName(stream, tag);
+    stream << ' ';
+    writeName(stream, propertyDictName);
+    stream << " BDC\n";
 }
 
 void PoDoFo::WriteOperator_EMC(PdfStringStream& stream)
@@ -362,7 +373,8 @@ void PoDoFo::WriteOperator_TL(PdfStringStream& stream, double leading)
 
 void PoDoFo::WriteOperator_Tf(PdfStringStream& stream, const string_view& fontName, double fontSize)
 {
-    stream << '/' << fontName << ' ' << fontSize << " Tf\n";
+    writeName(stream, fontName);
+    stream << ' ' << fontSize << " Tf\n";
 }
 
 void PoDoFo::WriteOperator_Tw(PdfStringStream& stream, double wordSpace)
@@ -437,7 +449,8 @@ void PoDoFo::WriteOperator_d(PdfStringStream& stream, const cspan<double>& dashA
 
 void PoDoFo::WriteOperator_ri(PdfStringStream& stream, const string_view& intent)
 {
-    stream << '/' << intent << " ri\n";
+    writeName(stream, intent);
+    stream << " ri\n";
 }
 
 void PoDoFo::WriteOperator_i(PdfStringStream& stream, double flatness)
@@ -447,12 +460,14 @@ void PoDoFo::WriteOperator_i(PdfStringStream& stream, double flatness)
 
 void PoDoFo::WriteOperator_gs(PdfStringStream& stream, const string_view& dictName)
 {
-    stream << '/' << dictName << " gs\n";
+    writeName(stream, dictName);
+    stream << " gs\n";
 }
 
 void PoDoFo::WriteOperator_Do(PdfStringStream& stream, const string_view& xobjname)
 {
-    stream << '/' << xobjname << " Do\n";
+    writeName(stream, xobjname);
+    stream << " Do\n";
 }
 
 void PoDoFo::WriteOperator_cs(PdfStringStream& stream, PdfColorSpaceType colorSpace)
@@ -462,7 +477,8 @@ void PoDoFo::WriteOperator_cs(PdfStringStream& stream, PdfColorSpaceType colorSp
 
 void PoDoFo::WriteOperator_cs(PdfStringStream& stream, const string_view& name)
 {
-    stream << '/' << name << " cs\n";
+    writeName(stream, name);
+    stream << " cs\n";
 }
 
 void PoDoFo::WriteOperator_CS(PdfStringStream& stream, PdfColorSpaceType colorSpace)
@@ -472,7 +488,8 @@ void PoDoFo::WriteOperator_CS(PdfStringStream& stream, PdfColorSpaceType colorSp
 
 void PoDoFo::WriteOperator_CS(PdfStringStream& stream, const string_view& name)
 {
-    stream << '/' << name << " CS\n";
+    writeName(stream, name);
+    stream << " CS\n";
 }
 
 void PoDoFo::WriteOperator_sc(PdfStringStream& stream, const cspan<double>& components)
@@ -502,23 +519,27 @@ void PoDoFo::WriteOperator_SCN(PdfStringStream& stream, const cspan<double>& com
 void PoDoFo::WriteOperator_scn(PdfStringStream& stream, const cspan<double>& components, const string_view& patternName)
 {
     writeColorComponents(stream, components);
-    stream << '/' << patternName << " scn\n";
+    writeName(stream, patternName);
+    stream << " scn\n";
 }
 
 void PoDoFo::WriteOperator_SCN(PdfStringStream& stream, const cspan<double>& components, const string_view& patternName)
 {
     writeColorComponents(stream, components);
-    stream << '/' << patternName << " SCN\n";
+    writeName(stream, patternName);
+    stream << " SCN\n";
 }
 
 void PoDoFo::WriteOperator_scn(PdfStringStream& stream, const string_view& patternName)
 {
-    stream << '/' << patternName << " scn\n";
+    writeName(stream, patternName);
+    stream << " scn\n";
 }
 
 void PoDoFo::WriteOperator_SCN(PdfStringStream& stream, const string_view& patternName)
 {
-    stream << '/' << patternName << " SCN\n";
+    writeName(stream, patternName);
+    stream << " SCN\n";
 }
 
 void PoDoFo::WriteOperator_G(PdfStringStream& stream, double gray)
@@ -553,7 +574,8 @@ void PoDoFo::WriteOperator_k(PdfStringStream& stream, double cyan, double magent
 
 void PoDoFo::WriteOperator_sh(PdfStringStream& stream, const string_view& shadingDictName)
 {
-    stream << '/' << shadingDictName << " sh\n";
+    writeName(stream, shadingDictName);
+    stream << " sh\n";
 }
 
 void PoDoFo::WriteOperator_BX(PdfStringStream& stream)
@@ -688,4 +710,11 @@ void getControlPoint(double cx, double cy, double x0, double y0, double x2, doub
 
     x1 = (b0t * c2t - b2t * c0t) / (a0t * b2t - a2t * b0t);
     y1 = (c0t * a2t - c2t * a0t) / (a0t * b2t - a2t * b0t);
+}
+
+// Write the name escaped, so delimiters like '%' can't end it
+void writeName(PdfStringStream& stream, const string_view& name)
+{
+    charbuff buffer;
+    PdfName(name).Write(stream, PdfWriteFlags::None, { }, buffer);
 }
