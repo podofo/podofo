@@ -928,3 +928,33 @@ TEST_CASE("TestPainterResetWithOpenStates")
     REQUIRE(painter.GetStateStack().Current->GraphicsState.LineWidth == 3);
     painter.FinishDrawing();
 }
+
+TEST_CASE("TestMarkedContentTagIsEscaped")
+{
+    PdfMemDocument doc;
+    auto& page = doc.GetPages().CreatePage(PdfPageSize::A4);
+    PdfPainter painter;
+    painter.SetCanvas(page);
+    painter.DrawLine(0, 0, 10, 10);
+    painter.BeginMarkedContent("a%b (c)/d");
+    painter.EndMarkedContent();
+    // A PdfName is passed as its raw PdfDocEncoding data, which is not valid UTF-8
+    painter.BeginMarkedContent(PdfName("Caf\xC3\xA9"));
+    painter.EndMarkedContent();
+    painter.FinishDrawing();
+
+    PdfContentStreamReader reader(page);
+    PdfContent content;
+    vector<PdfOperator> operators;
+    vector<PdfName> tags;
+    while (reader.TryReadNext(content))
+    {
+        REQUIRE(!content.HasWarnings());
+        operators.push_back(content.GetOperator());
+        if (content.GetOperator() == PdfOperator::BMC)
+            tags.push_back(content.GetStack()[0].GetName());
+    }
+    REQUIRE(tags == vector<PdfName>{ "a%b (c)/d", "Caf\xC3\xA9" });
+    REQUIRE(operators == vector<PdfOperator>{ PdfOperator::q, PdfOperator::m, PdfOperator::l,
+        PdfOperator::S, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::Q });
+}
