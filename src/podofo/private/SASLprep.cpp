@@ -34,6 +34,9 @@ bool sprep::TrySASLprep(const string_view& str, string& prepd)
     if (str.length() == 0)
         return true;
 
+    if (!utf8::is_valid(str.begin(), str.end()))
+        return false;
+
     static Categories s_categories;
 
     auto it = str.begin();
@@ -45,7 +48,7 @@ bool sprep::TrySASLprep(const string_view& str, string& prepd)
     do
     {
         // 1. Map
-        cp = utf8::next(it, end);
+        cp = utf8::unchecked::next(it);
         if (!s_categories.map.TryGetValue(cp, category))
         {
         InsertAndContinue:
