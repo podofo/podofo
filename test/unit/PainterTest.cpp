@@ -901,3 +901,11 @@ TEST_CASE("TestPainterResetWithOpenStates")
     REQUIRE(painter.GetStateStack().Current->GraphicsState.LineWidth == 3);
     painter.FinishDrawing();
 }
+
+TEST_CASE("TestPainterPathArcZeroRadius")
+{
+    PdfPainterPath path;
+    path.MoveTo(10, 20);
+    path.AddArc(10, 20, 0, 0, 1, false);
+    REQUIRE(path.GetContent() == "10 20 m\n10 20 l\n10 20 10 20 10 20 c\n");
+}
