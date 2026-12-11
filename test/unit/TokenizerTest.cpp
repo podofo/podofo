@@ -91,6 +91,22 @@ TEST_CASE("TestNumbers")
     Test("4.", PdfDataType::Real, "4");
 }
 
+TEST_CASE("TestIntegerOverflowIsReal")
+{
+    // Reals of 2^63 or more are written without a decimal point
+    Test("9223372036854775808", PdfDataType::Real);
+    Test("-18446744073709551616", PdfDataType::Real);
+}
+
+TEST_CASE("TestCutIntegerIsLargestReal")
+{
+    // Integers longer than the maximum token length are read as the largest real
+    string largest = PdfVariant(numeric_limits<double>::max()).ToString();
+    REQUIRE(largest.size() > MAX_TOKEN_LENGTH);
+    Test(largest, PdfDataType::Real);
+    Test("-" + string(400, '1'), PdfDataType::Real, "-" + largest);
+}
+
 TEST_CASE("TestReference")
 {
     Test("2 0 R", PdfDataType::Reference);

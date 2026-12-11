@@ -356,6 +356,20 @@ PdfTokenizer::PdfLiteralDataType PdfTokenizer::DetermineDataType(InputStreamDevi
                 int64_t num1;
                 if (!utls::TryParse(token, num1))
                 {
+                    // An integer out of the int64_t range, as written for
+                    // large reals, can't be an object number either
+                    double val;
+                    if (utls::TryParse(token, val))
+                    {
+                        // The magnitude of a cut integer is lost: use the largest
+                        // real, since an infinity can't be written in a PDF
+                        if (token.size() == MAX_TOKEN_LENGTH)
+                            val = std::copysign(numeric_limits<double>::max(), val);
+
+                        new(&variant.m_Real)PdfVariant::PrimitiveMember(val);
+                        return PdfLiteralDataType::Real;
+                    }
+
                     // Don't consume the token
                     this->EnqueueToken(token, tokenType);
                     if (flags.ThrowOnError)
