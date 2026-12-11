@@ -961,3 +961,20 @@ TEST_CASE("TestMarkedContentTagIsEscaped")
         PdfOperator::S, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::BMC, PdfOperator::EMC,
         PdfOperator::BMC, PdfOperator::EMC, PdfOperator::Q });
 }
+
+TEST_CASE("TestArcStartsSubpath")
+{
+    // Without a current point the arc must begin with m, not l
+    PdfPainterPath path;
+    path.AddArc(10, 20, 10, 0, numbers::pi / 2, false);
+    REQUIRE(path.GetContent().substr(0, 8) == "20 20 m\n");
+    REQUIRE(path.GetFirstPoint() == Vector2(20, 20));
+
+    PdfMemDocument doc;
+    auto& page = doc.GetPages().CreatePage(PdfPageSize::A4);
+    PdfPainter painter;
+    painter.SetCanvas(page);
+    painter.DrawArc(10, 20, 10, 0, numbers::pi / 2, false);
+    REQUIRE(painter.GetContent().substr(0, 8) == "20 20 m\n");
+    painter.FinishDrawing();
+}

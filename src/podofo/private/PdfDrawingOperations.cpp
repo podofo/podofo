@@ -78,7 +78,7 @@ void PoDoFo::WriteArcTo(PdfStringStream& stream, double x0, double y0, double x1
 
 // https://hepunx.rl.ac.uk/~adye/psdocs/ref/PSL2a.html#arc
 void PoDoFo::WriteArc(PdfStringStream& stream, double x, double y, double radius,
-    double startAngle, double endAngle, bool clockWise, Vector2& currP)
+    double startAngle, double endAngle, bool clockWise, bool startSubpath, Vector2& currP)
 {
     startAngle = normalizeAngle(startAngle);
     endAngle = normalizeAngle(endAngle);
@@ -90,7 +90,11 @@ void PoDoFo::WriteArc(PdfStringStream& stream, double x, double y, double radius
     double x0;
     double y0;
     getCirclePoint(x, y, radius, startAngle, x0, y0);
-    PoDoFo::WriteOperator_l(stream, x0, y0);
+    if (startSubpath)
+        //  ISO 32000-2:2020( 8.5.2 Path construction operators "... there is then no current path until a new one is begun with the m"
+        PoDoFo::WriteOperator_m(stream, x0, y0);
+    else
+        PoDoFo::WriteOperator_l(stream, x0, y0);
 
     double angleStep = angleDiff / subArcCount;
     double angleOffset = startAngle;
