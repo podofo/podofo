@@ -690,16 +690,21 @@ void getCirclePoint(double xc, double yc, double radius, double alpha, double& x
     y = yc + radius * std::sin(alpha);
 }
 
-// Ref. https://stackoverflow.com/a/44829356/213871
+// Ref. Aleksas Riškus, "Approximation of a cubic Bezier curve by circular arcs
+// and vice versa", formula (9), as corrected in https://stackoverflow.com/a/44829356/213871
 void getArcBezierControlPoints(double xc, double yc, double x0, double y0, double x3, double y3, double& x1, double& y1, double& x2, double& y2)
 {
     double ax = x0 - xc;
     double ay = y0 - yc;
     double bx = x3 - xc;
     double by = y3 - yc;
-    double q1 = ax * ax + ay * ay;
-    double q2 = q1 + ax * bx + ay * by;
-    double k2 = (4 / 3.) * (sqrt(2 * q1 * q2) - q2) / (ax * by - ay * bx);
+    // The original formula is the following, which is 0/0 when the end points coincide:
+    //   q1 = ax * ax + ay * ay
+    //   q2 = q1 + ax * bx + ay * by
+    //   k2 = (4 / 3) * (sqrt(2 * q1 * q2) - q2) / (ax * by - ay * bx)
+    // Use the equivalent 4/3 * tan(angle / 4), for the signed angle between the radii
+    double angle = std::atan2(ax * by - ay * bx, ax * bx + ay * by);
+    double k2 = (4 / 3.) * std::tan(angle / 4);
 
     x1 = xc + ax - k2 * ay;
     y1 = yc + ay + k2 * ax;
