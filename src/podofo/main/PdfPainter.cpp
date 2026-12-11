@@ -301,7 +301,7 @@ void PdfPainter::DrawArc(double x, double y, double radius, double startAngle, d
     checkStream();
     checkStatus(StatusDefault);
     Vector2 currP;
-    PoDoFo::WriteArc(m_stream, x, y, radius, startAngle, endAngle, clockWise, currP);
+    PoDoFo::WriteArc(m_stream, x, y, radius, startAngle, endAngle, clockWise, true, currP);
     stroke();
     resetPath();
 }
