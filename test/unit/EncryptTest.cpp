@@ -258,6 +258,16 @@ TEST_CASE("TestAESV3R6")
     //TestEncrypt(encrypt, context);
 }
 
+TEST_CASE("TestAESV3InvalidPassword")
+{
+    // SASLprep prohibits ASCII control characters
+    PdfMemDocument doc;
+    ASSERT_THROW_WITH_ERROR_CODE(doc.SetEncrypted("a\x7F" "b", PDF_OWNER_PASSWORD, s_protection,
+        PdfEncryptionAlgorithm::AESV3R6, PdfKeyLength::L256), PdfErrorCode::InvalidPassword);
+    ASSERT_THROW_WITH_ERROR_CODE(doc.SetEncrypted(PDF_USER_PASSWORD, "a\x7F" "b", s_protection,
+        PdfEncryptionAlgorithm::AESV3R5, PdfKeyLength::L256), PdfErrorCode::InvalidPassword);
+}
+
 TEST_CASE("TestEnableAlgorithms")
 {
     // By default every algorithms should be enabled
