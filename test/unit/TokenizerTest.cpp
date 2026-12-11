@@ -91,6 +91,13 @@ TEST_CASE("TestNumbers")
     Test("4.", PdfDataType::Real, "4");
 }
 
+TEST_CASE("TestIntegerOverflowIsReal")
+{
+    // Reals of 2^63 or more are written without a decimal point
+    Test("9223372036854775808", PdfDataType::Real);
+    Test("-18446744073709551616", PdfDataType::Real);
+}
+
 TEST_CASE("TestReference")
 {
     Test("2 0 R", PdfDataType::Reference);
