@@ -1072,3 +1072,11 @@ TEST_CASE("TestArcNegligibleAngle")
     path.AddArc(100, 100, 50, 0.1 + 0.2, 0.3, true);
     REQUIRE(path.GetContent() == "147.766824 114.77601 m\n");
 }
+
+TEST_CASE("TestPainterPathArcZeroRadius")
+{
+    PdfPainterPath path;
+    path.MoveTo(10, 20);
+    path.AddArc(10, 20, 0, 0, 1, false);
+    REQUIRE(path.GetContent() == "10 20 m\n10 20 l\n10 20 10 20 10 20 c\n");
+}
