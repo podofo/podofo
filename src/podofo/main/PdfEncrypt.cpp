@@ -1718,28 +1718,17 @@ void PdfEncryptAESV3::GenerateEncryptionKey(
                 // the context supplied cipher context here
                 // in OpenSSL 3.3. Doing so will break tests
 
-    // ISO 32000-2:2020 7.6.4 Standard security handler
-    // "All passwords for revision 6 shall be based on Unicode. Preprocessing
-    // of a user-provided password consists first of normalizing its
-    // representation by applying the "SASLPrep" profile(Internet RFC 4013)
-    // of the "stringprep" algorithm(Internet RFC 3454) to the supplied
-    // password using the Normalize and BiDi options.Next, the password
-    // string shall be converted to UTF-8 encoding, and then truncated to
-    // the first 127 bytes if the string is longer than 127 bytes"
-
-    // Preprocess passwords
-    unsigned char userPsw[127];
-    unsigned char ownerPsw[127];
-    unsigned userPswLen;
-    unsigned ownerPswLen;
-    preprocessPassword(GetUserPassword(), userPsw, userPswLen);
-    preprocessPassword(GetOwnerPassword(), ownerPsw, ownerPswLen);
+    // NOTE: The passwords were already preprocessed in the constructor
+    auto& userPsw = GetUserPassword();
+    auto& ownerPsw = GetOwnerPassword();
 
     // Compute encryption key, /U, /UE, /O, /OE values
     unsigned keyLength = GetKeyLengthBytes();
     computeEncryptionKey(keyLength, encryptionKey);
-    computeUserKey(userPsw, userPswLen, GetRevision(), keyLength, encryptionKey, uValue, m_ueValue);
-    computeOwnerKey(ownerPsw, ownerPswLen, GetRevision(), keyLength, encryptionKey, uValue, oValue, m_oeValue);
+    computeUserKey((const unsigned char*)userPsw.data(), (unsigned)userPsw.size(),
+        GetRevision(), keyLength, encryptionKey, uValue, m_ueValue);
+    computeOwnerKey((const unsigned char*)ownerPsw.data(), (unsigned)ownerPsw.size(),
+        GetRevision(), keyLength, encryptionKey, uValue, oValue, m_oeValue);
 
     // ISO 32000-2:2020 "7.6.4.4.9 Algorithm 10: Computing the encryption dictionary’s
     // Perms (permissions) value (Security handlers of revision 6)"
@@ -1904,7 +1893,33 @@ PdfEncryptAESV3::PdfEncryptAESV3(const string_view& userPassword, const string_v
         PdfAESV3Revision revision, PdfPermissions protection)
     : m_ueValue{ }, m_oeValue{ }, m_permsValue{ }
 {
-    InitFromScratch(userPassword, ownerPassword, revision == PdfAESV3Revision::R6 ? PdfEncryptionAlgorithm::AESV3R6 : PdfEncryptionAlgorithm::AESV3R5,
+    // ISO 32000-2:2020 7.6.4 Standard security handler
+    // "All passwords for revision 6 shall be based on Unicode. Preprocessing
+    // of a user-provided password consists first of normalizing its
+    // representation by applying the "SASLPrep" profile(Internet RFC 4013)
+    // of the "stringprep" algorithm(Internet RFC 3454) to the supplied
+    // password using the Normalize and BiDi options.Next, the password
+    // string shall be converted to UTF-8 encoding, and then truncated to
+    // the first 127 bytes if the string is longer than 127 bytes"
+
+    // Store the passwords already preprocessed, so invalid ones are rejected
+    // here and not when saving
+    unsigned char userPsw[127];
+    unsigned char ownerPsw[127];
+    unsigned userPswLen;
+    unsigned ownerPswLen;
+    preprocessPassword(userPassword, userPsw, userPswLen);
+    preprocessPassword(ownerPassword, ownerPsw, ownerPswLen);
+
+    // Don't let a supplied password silently become an empty one
+    if ((userPswLen == 0 && !userPassword.empty())
+        || (ownerPswLen == 0 && !ownerPassword.empty()))
+    {
+        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidPassword, "The password is empty after processing it through SASLprep");
+    }
+
+    InitFromScratch({ (const char*)userPsw, userPswLen }, { (const char*)ownerPsw, ownerPswLen },
+        revision == PdfAESV3Revision::R6 ? PdfEncryptionAlgorithm::AESV3R6 : PdfEncryptionAlgorithm::AESV3R5,
         PdfKeyLength::L256, (unsigned char)revision, DefaultPermsMask | protection, true);
 }
 
