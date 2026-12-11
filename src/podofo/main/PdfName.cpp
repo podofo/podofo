@@ -5,6 +5,8 @@
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include "PdfName.h"
 
+#include <utf8cpp/utf8.h>
+
 #include <podofo/private/PdfEncodingPrivate.h>
 
 #include <podofo/auxiliary/OutputDevice.h>
@@ -124,6 +126,9 @@ void PdfName::initFromUtf8String(const string_view& view)
         m_dataAllocated = false;
         return;
     }
+
+    if (!utf8::is_valid(view.begin(), view.end()))
+        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidName, "The name is not valid UTF-8");
 
     bool isAsciiEqual;
     if (!PoDoFo::CheckValidUTF8ToPdfDocEcondingChars(view, isAsciiEqual))
