@@ -30,6 +30,10 @@ public:
     /// Index of this object within the object stream
     inline unsigned GetIndex() const { return m_index; }
 
+    /// True if the object was modified since first read: unlike the dirty
+    /// flag, it stays set after saving, as the object stream copy is stale
+    inline bool IsRevised() const { return m_isRevised; }
+
 protected:
     void delayedLoad() override;
 

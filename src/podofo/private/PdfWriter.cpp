@@ -231,7 +231,7 @@ void PdfWriter::WritePdfObjects(OutputStreamDevice& device, const PdfIndirectObj
             // rewritten: the object stream is written as it is and the object
             // is addressed with a compressed entry
             auto compressedObj = dynamic_cast<const PdfCompressedObject*>(obj);
-            if (compressedObj != nullptr
+            if (compressedObj != nullptr && !compressedObj->IsRevised()
                 && objects.IsCompressedObjectStream(compressedObj->GetObjectStreamNumber()))
             {
                 xref.AddCompressedObject(obj->GetIndirectReference().ObjectNumber(),

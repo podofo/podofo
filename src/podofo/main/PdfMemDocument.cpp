@@ -313,7 +313,7 @@ void PdfMemDocument::pruneCompressedObjectStreams(PdfSaveOptions opts)
     for (auto obj : objects)
     {
         auto compressedObj = dynamic_cast<const PdfCompressedObject*>(obj);
-        if (compressedObj == nullptr || compressedObj->IsDirty())
+        if (compressedObj == nullptr || compressedObj->IsRevised())
             continue;
 
         preserved.insert(compressedObj->GetObjectStreamNumber());

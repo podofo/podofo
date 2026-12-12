@@ -185,25 +185,28 @@ TEST_CASE("TestModifiedCompressedObjectExpandedOnSave")
     doc.Load(TestUtils::GetTestInputFilePath("PDFUA-Reference", "PDFUA-Ref-2-02_Invoice.pdf"));
 
     // Modifying one compressed object doesn't expand the whole object stream:
-    // the modified one is written as a top level object and the stale copy
-    // left in the object stream is not addressed anymore
-    auto& catalog = doc.GetCatalog().GetObject();
-    REQUIRE(!catalog.IsDirty());
-    catalog.GetDictionary().AddKey("PoDoFoTest"_n, PdfString("Modified"));
-    REQUIRE(catalog.IsDirty());
+    // the modified one is written as a top level object, also on later saves,
+    // and the stale copy left in the object stream is not addressed anymore
+    auto& pageObj = doc.GetPages().GetPageAt(0).GetObject();
+    REQUIRE(!pageObj.IsDirty());
+    pageObj.GetDictionary().AddKey("PoDoFoTest"_n, PdfString("Modified"));
+    REQUIRE(pageObj.IsDirty());
 
-    charbuff savedBuff;
+    for (unsigned i = 0; i < 2; i++)
     {
-        BufferStreamDevice device(savedBuff);
-        doc.Save(device);
-    }
+        charbuff savedBuff;
+        {
+            BufferStreamDevice device(savedBuff);
+            doc.Save(device, PdfSaveOptions::NoMetadataUpdate);
+        }
 
-    PdfMemDocument savedDoc;
-    savedDoc.LoadFromBuffer(savedBuff);
-    REQUIRE(countObjectStreams(savedDoc) != 0);
-    REQUIRE(savedDoc.GetPages().GetCount() == doc.GetPages().GetCount());
-    REQUIRE(savedDoc.GetCatalog().GetDictionary().MustFindKey("PoDoFoTest")
-        .GetString().GetString() == "Modified");
+        PdfMemDocument savedDoc;
+        savedDoc.LoadFromBuffer(savedBuff);
+        REQUIRE(countObjectStreams(savedDoc) != 0);
+        REQUIRE(savedDoc.GetPages().GetCount() == doc.GetPages().GetCount());
+        REQUIRE(savedDoc.GetPages().GetPageAt(0).GetDictionary().MustFindKey("PoDoFoTest")
+            .GetString().GetString() == "Modified");
+    }
 }
 
 TEST_CASE("TestHybridXRefSavedAsStream")
