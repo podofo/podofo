@@ -492,7 +492,7 @@ unsigned getChildCount(const PdfObject& nodeObj)
 {
     auto countObj = nodeObj.GetDictionary().FindKey("Count");
     int64_t num;
-    if (countObj == nullptr || !countObj->TryGetNumber(num) || num < 0)
+    if (countObj == nullptr || !countObj->TryGetNumberLenient(num) || num < 0)
         return 1;
 
     return (unsigned)num;
