@@ -353,3 +353,19 @@ TEST_CASE("TestFindKeyParentOwnerless")
     REQUIRE(found->GetNumber() == 1);
     REQUIRE(dict.FindKeyParent("Bar") == nullptr);
 }
+
+TEST_CASE("TestNumberLenientRealOutOfRange")
+{
+    int64_t num;
+    REQUIRE(PdfObject(2.6).TryGetNumberLenient(num));
+    REQUIRE(num == 3);
+    REQUIRE(PdfObject((double)numeric_limits<int64_t>::min()).TryGetNumberLenient(num));
+    REQUIRE(num == numeric_limits<int64_t>::min());
+
+    // Reals that don't fit an integer are not numbers. The int64_t maximum
+    // converted to double rounds up to 2^63
+    REQUIRE(!PdfObject(1e300).TryGetNumberLenient(num));
+    REQUIRE(!PdfObject(-1e300).TryGetNumberLenient(num));
+    REQUIRE(!PdfObject((double)numeric_limits<int64_t>::max()).TryGetNumberLenient(num));
+    REQUIRE(!PdfObject(numeric_limits<double>::quiet_NaN()).TryGetNumberLenient(num));
+}
