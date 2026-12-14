@@ -118,6 +118,25 @@ void PdfDocument::Init()
     }
     else
     {
+        const PdfDictionary* pagesRootDict;
+        const PdfName* type;
+        if (pagesRootObj->TryGetDictionary(pagesRootDict)
+            && pagesRootDict->TryFindKeyAs("Type", type) && *type == "Page")
+        {
+            // The root of the page tree is a page: wrap it in a new
+            // page tree node, or the page would be its own parent
+            auto pageObj = pagesRootObj;
+            if (!pageObj->IsIndirect())
+                pageObj = &m_Objects.CreateObject(*pagesRootObj);
+
+            auto& rootObj = m_Objects.CreateDictionaryObject("Pages"_n);
+            rootObj.GetDictionary().AddKey("Kids"_n, PdfArray()).GetArray().AddIndirect(*pageObj);
+            rootObj.GetDictionary().AddKey("Count"_n, static_cast<int64_t>(1));
+            pageObj->GetDictionary().AddKey("Parent"_n, rootObj.GetIndirectReference());
+            m_Catalog->GetDictionary().AddKeyIndirect("Pages"_n, rootObj);
+            pagesRootObj = &rootObj;
+        }
+
         m_Pages.reset(new PdfPageCollection(*pagesRootObj));
     }
 
