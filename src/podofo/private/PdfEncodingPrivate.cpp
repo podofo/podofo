@@ -286,7 +286,7 @@ bool PoDoFo::CheckValidUTF8ToPdfDocEcondingChars(const string_view& view, bool& 
     auto end = view.end();
     while (it != end)
     {
-        cp = utf8::next(it, end);
+        cp = utls::NextCodePoint(it, end);
         unordered_map<char32_t, char>::const_iterator found;
         if (cp > 0xFFFF || (found = map.find(cp)) == map.end())
         {
@@ -337,7 +337,7 @@ bool PoDoFo::TryConvertUTF8ToPdfDocEncoding(const string_view& view, string& pdf
     auto end = view.end();
     while (it != end)
     {
-        cp = utf8::next(it, end);
+        cp = utls::NextCodePoint(it, end);
         unordered_map<char32_t, char>::const_iterator found;
         if (cp > 0xFFFF || (found = map.find(cp)) == map.end())
         {
@@ -650,7 +650,7 @@ bool PoDoFo::TryGetCodeReverseMap(const CodePointMapNode* node,
 {
     PODOFO_ASSERT(it != end);
     string_view::iterator curr;
-    codepoint codePoint = (codepoint)utf8::next(it, end);
+    codepoint codePoint = utls::NextCodePoint(it, end);
     node = findNode(node, codePoint);
     if (node == nullptr)
         goto NotFound;

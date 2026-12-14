@@ -5,8 +5,6 @@
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include "PdfEncodingMap.h"
 
-#include <utf8cpp/utf8.h>
-
 #include <podofo/private/PdfEncodingPrivate.h>
 
 #include "PdfDictionary.h"
@@ -65,7 +63,7 @@ bool PdfEncodingMap::TryGetNextCharCode(string_view::iterator& it, const string_
     }
     else
     {
-        char32_t cp = (char32_t)utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         return tryGetCharCode(cp, code);
     }
 }

@@ -749,13 +749,13 @@ StatefulString::StatefulString(string&& str, const TextState& state,
 
 StatefulString StatefulString::GetTrimmedBegin() const
 {
-    auto &str = String;
+    string_view str = String;
     auto it = str.begin();
     auto end = str.end();
     auto prev = it;
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (!utls::IsWhiteSpace(cp))
             break;
 
@@ -791,19 +791,19 @@ StatefulString StatefulString::GetTrimmedBegin() const
         positions[i] -= trimmedLen;
 
     // After, rewrite the string without spaces
-    return StatefulString(str.substr(trimmedLen), state,
+    return StatefulString((string)str.substr(trimmedLen), state,
         { RawLengths.begin() + lowerIndex, RawLengths.end() },
         std::move(positions));
 }
 
 bool StatefulString::BeginsWithWhiteSpace() const
 {
-    auto& str = String;
+    string_view str = String;
     auto it = str.begin();
     auto end = str.end();
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (utls::IsWhiteSpace(cp))
             return true;
     }
@@ -814,12 +814,12 @@ bool StatefulString::BeginsWithWhiteSpace() const
 bool StatefulString::EndsWithWhiteSpace() const
 {
     bool isPrevWhiteSpace = false;
-    auto& str = String;
+    string_view str = String;
     auto it = str.begin();
     auto end = str.end();
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         isPrevWhiteSpace = utls::IsWhiteSpace(cp);
     }
 
@@ -1193,11 +1193,12 @@ void splitStringBySpaces(vector<StatefulString>& separatedStrings, const Statefu
 
     // NOTE: This function shall NOT trim spaces, just split
     bool isPreviousWhiteSpace = true;
-    auto it = str.String.begin();
-    auto end = str.String.end();
+    string_view view = str.String;
+    auto it = view.begin();
+    auto end = view.end();
     do
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         bool isCurrentWhiteSpace = utls::IsWhiteSpace(cp);
         if (separatedStr.length() != 0 && isCurrentWhiteSpace != isPreviousWhiteSpace)
         {
@@ -1207,7 +1208,7 @@ void splitStringBySpaces(vector<StatefulString>& separatedStrings, const Statefu
 
         utf8::unchecked::append((uint32_t)cp, std::back_inserter(separatedStr));
 
-        previousPos = (unsigned)(it - str.String.begin());
+        previousPos = (unsigned)(it - view.begin());
         isPreviousWhiteSpace = isCurrentWhiteSpace;
     } while (it != end);
 
