@@ -616,7 +616,17 @@ bool PdfVariant::TryGetNumberLenient(int64_t& value) const
     }
     else if (type == PdfDataType::Real)
     {
-        value = static_cast<int64_t>(std::round(m_Real.Value));
+        // NOTE: The int64_t minimum -2^63 is exactly representable as a double,
+        // unlike the maximum. The negated check also rejects NaN
+        constexpr double Int64Min = (double)numeric_limits<int64_t>::min();
+        double rounded = std::round(m_Real.Value);
+        if (!(rounded >= Int64Min && rounded < -Int64Min))
+        {
+            value = 0;
+            return false;
+        }
+
+        value = static_cast<int64_t>(rounded);
         return true;
     }
     else
