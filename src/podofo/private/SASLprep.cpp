@@ -7,7 +7,7 @@
 #include <vector>
 
 #include <utf8proc.h>
-#include <utf8cpp/utf8.h>
+#include <podofo/private/utfcpp_extensions.h>
 
 #include "SASLprepPrivate.h"
 
@@ -45,7 +45,7 @@ bool sprep::TrySASLprep(const string_view& str, string& prepd)
     do
     {
         // 1. Map
-        cp = utf8::next(it, end);
+        cp = utls::NextCodePoint(it, end);
         if (!s_categories.map.TryGetValue(cp, category))
         {
         InsertAndContinue:

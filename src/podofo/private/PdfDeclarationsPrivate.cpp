@@ -310,7 +310,7 @@ vector<string> PoDoFo::ToPdfKeywordsList(const string_view& str)
     string token;
     while (it != end)
     {
-        auto ch = (char32_t)utf8::next(it, end);
+        auto ch = utls::NextCodePoint(it, end);
         switch (ch)
         {
             case U'\r':
@@ -976,7 +976,7 @@ bool utls::IsStringEmptyOrWhiteSpace(const string_view& str)
     auto end = str.end();
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (!utls::IsWhiteSpace(cp))
             return false;
     }
@@ -992,7 +992,7 @@ string utls::TrimSpacesEnd(const string_view& str)
     auto firstWhiteSpace = end;
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (utls::IsWhiteSpace(cp))
         {
             if (firstWhiteSpace == end)

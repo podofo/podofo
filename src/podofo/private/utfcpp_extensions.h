@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <utf8cpp/utf8.h>
+#include "PdfDeclarationsPrivate.h"
 
 namespace utf8
 {
@@ -247,6 +248,20 @@ namespace utf8
     inline void append(char32_t cp, std::u16string& s)
     {
         append16(uint32_t(cp), std::back_inserter(s));
+    }
+}
+
+namespace utls
+{
+    /// Same as utf8::next, but raising PdfErrorCode::InvalidInput on invalid sequences
+    template <typename octet_iterator>
+    char32_t NextCodePoint(octet_iterator& it, octet_iterator end)
+    {
+        utf8::utfchar32_t cp = 0;
+        if (utf8::internal::validate_next(it, end, cp) != utf8::internal::UTF8_OK)
+            PODOFO_RAISE_ERROR_INFO(PoDoFo::PdfErrorCode::InvalidInput, "The string is not valid UTF-8");
+
+        return (char32_t)cp;
     }
 }
 
