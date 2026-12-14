@@ -4,8 +4,6 @@
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include "PdfTextState.h"
 
-#include <utf8cpp/utf8.h>
-
 #include "PdfFont.h"
 
 using namespace std;
@@ -33,7 +31,7 @@ vector<string> PdfTextState::SplitTextAsLines(const string_view& str, double wid
     auto startOfCurrentWord = it;
     while (it != end)
     {
-        char32_t ch = (char32_t)utf8::next(it, end);
+        char32_t ch = utls::NextCodePoint(it, end);
         if (utls::IsNewLineLikeChar(ch)) // hard-break!
         {
             lines.push_back((string)str.substr(lineBegin - str.begin(), prevIt - lineBegin));
@@ -61,7 +59,7 @@ vector<string> PdfTextState::SplitTextAsLines(const string_view& str, double wid
                         while (it != end)
                         {
                             auto nextIt = it;
-                            ch = (char32_t)utf8::next(nextIt, end);
+                            ch = utls::NextCodePoint(nextIt, end);
                             if (!utls::IsSpaceLikeChar(ch))
                                 break;
                             it = nextIt;
@@ -97,7 +95,7 @@ vector<string> PdfTextState::SplitTextAsLines(const string_view& str, double wid
                     while (it != end)
                     {
                         auto nextIt = it;
-                        ch = (char32_t)utf8::next(nextIt, end);
+                        ch = utls::NextCodePoint(nextIt, end);
                         if (!utls::IsSpaceLikeChar(ch))
                             break;
                         it = nextIt;

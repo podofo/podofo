@@ -837,6 +837,33 @@ TEST_CASE("TextObjectAddTextExceptionSafety_Usable")
     REQUIRE(out.find("Hello") != string::npos);
 }
 
+TEST_CASE("TestDrawTextInvalidUtf8")
+{
+    PdfMemDocument doc;
+    auto& page = doc.GetPages().CreatePage(PdfPageSize::A4);
+    auto& font = doc.GetFonts().GetStandard14Font(PdfStandard14FontType::Helvetica);
+
+    PdfPainter painter;
+    painter.SetCanvas(page);
+    painter.TextState.SetFont(font, 12);
+
+    // A truncated sequence and a lone continuation byte
+    constexpr string_view text = "Hello \xe4\xb8 \x80"sv;
+    ASSERT_THROW_WITH_ERROR_CODE(painter.DrawText(text, 100, 500), PdfErrorCode::InvalidInput);
+    ASSERT_THROW_WITH_ERROR_CODE(painter.DrawTextAligned(text, 100, 500, 200,
+        PdfHorizontalAlignment::Left), PdfErrorCode::InvalidInput);
+    ASSERT_THROW_WITH_ERROR_CODE(painter.DrawTextMultiLine(text, 100, 500, 200, 100),
+        PdfErrorCode::InvalidInput);
+    ASSERT_THROW_WITH_ERROR_CODE(font.GetStringLength(text, painter.TextState),
+        PdfErrorCode::InvalidInput);
+
+    painter.TextObject.Begin();
+    ASSERT_THROW_WITH_ERROR_CODE(painter.TextObject.AddText(text), PdfErrorCode::InvalidInput);
+    painter.TextObject.End();
+    painter.FinishDrawing();
+    REQUIRE(getContents(page) == "q\nBT\n/Ft0 12 Tf\nET\nQ\n"sv);
+}
+
 static void drawSample(PdfPainter& painter)
 {
     painter.DrawCircle(100, 500, 20, PdfPathDrawMode::Fill);

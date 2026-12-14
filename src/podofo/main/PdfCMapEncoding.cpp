@@ -5,8 +5,6 @@
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include "PdfCMapEncoding.h"
 
-#include <utf8cpp/utf8.h>
-
 #include "PdfDictionary.h"
 #include "PdfObjectStream.h"
 #include "PdfPostScriptTokenizer.h"
@@ -549,7 +547,7 @@ void handleUtf8String(const string_view& str, vector<char32_t>& codePoints)
     auto it = str.begin();
     auto end = str.end();
     while (it != end)
-        codePoints.push_back(utf8::next(it, end));
+        codePoints.push_back(utls::NextCodePoint(it, end));
 }
 
 // Read variant from a sequence, unless it's the end of it

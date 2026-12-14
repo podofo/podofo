@@ -129,7 +129,7 @@ bool PdfEncoding::TryConvertToEncoded(const string_view& str, charbuff& encoded)
         while (it != end)
         {
             auto next = it;
-            if (PoDoFo::IsForbiddenTextCodePointPDFA(utf8::next(next, end)))
+            if (PoDoFo::IsForbiddenTextCodePointPDFA(utls::NextCodePoint(next, end)))
             {
                 // Skip code points forbidden in text by PDF/A
                 it = next;
@@ -157,7 +157,7 @@ bool PdfEncoding::TryConvertToEncoded(const string_view& str, charbuff& encoded)
         vector<char32_t> cps;   // Code points
         while (it != end)
         {
-            char32_t cp = utf8::next(it, end);
+            char32_t cp = utls::NextCodePoint(it, end);
             // Skip code points forbidden in text by PDF/A
             if (PoDoFo::IsForbiddenTextCodePointPDFA(cp))
                 continue;

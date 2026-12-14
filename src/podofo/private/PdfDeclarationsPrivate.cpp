@@ -311,7 +311,7 @@ vector<string> PoDoFo::ToPdfKeywordsList(const string_view& str)
     string token;
     while (it != end)
     {
-        auto ch = (char32_t)utf8::next(it, end);
+        auto ch = utls::NextCodePoint(it, end);
         switch (ch)
         {
             case U'\r':
@@ -812,6 +812,25 @@ bool utls::IsValidUtf8String(const string_view& str)
     return utf8::is_valid(str);
 }
 
+bool utls::TryNextCodePoint(string_view::iterator& it, const string_view::iterator& end, char32_t& codePoint)
+{
+    utf8::utfchar32_t cp = 0;
+    if (utf8::internal::validate_next(it, end, cp) != utf8::internal::UTF8_OK)
+        return false;
+
+    codePoint = (char32_t)cp;
+    return true;
+}
+
+char32_t utls::NextCodePoint(string_view::iterator& it, const string_view::iterator& end)
+{
+    char32_t ret;
+    if (!TryNextCodePoint(it, end, ret))
+        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidInput, "The string is not valid UTF-8");
+
+    return ret;
+}
+
 bool utls::IsStringDelimiter(char32_t ch)
 {
     return IsWhiteSpace(ch) || isStringDelimter(ch);
@@ -977,7 +996,7 @@ bool utls::IsStringEmptyOrWhiteSpace(const string_view& str)
     auto end = str.end();
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (!utls::IsWhiteSpace(cp))
             return false;
     }
@@ -993,7 +1012,7 @@ string utls::TrimSpacesEnd(const string_view& str)
     auto firstWhiteSpace = end;
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (utls::IsWhiteSpace(cp))
         {
             if (firstWhiteSpace == end)

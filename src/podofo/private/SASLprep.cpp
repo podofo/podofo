@@ -45,7 +45,9 @@ bool sprep::TrySASLprep(const string_view& str, string& prepd)
     do
     {
         // 1. Map
-        cp = utf8::next(it, end);
+        if (utf8::internal::validate_next(it, end, cp) != utf8::internal::UTF8_OK)
+            return false;
+
         if (!s_categories.map.TryGetValue(cp, category))
         {
         InsertAndContinue:
