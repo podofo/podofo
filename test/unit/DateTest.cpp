@@ -148,6 +148,41 @@ TEST_CASE("TestAdditional")
     }
 }
 
+TEST_CASE("TestParseMissingFields")
+{
+    auto check = [](const string_view& dateStr, const string_view& expected)
+    {
+        INFO(dateStr);
+        REQUIRE(PdfDate::Parse(dateStr).ToString().GetString() == expected);
+    };
+
+    // Missing month and day default to 1, the other fields to 0
+    check("D:2019", "D:20190101000000");
+    check("D:201907", "D:20190701000000");
+    check("D:2019-08'00'", "D:20190101000000-08'00'");
+
+    // Truncated fields after the year are handled as missing
+    check("D:20190", "D:20190101000000");
+    check("D:20197", "D:20190101000000");
+    check("D:2019073", "D:20190701000000");
+    check("D:201907152", "D:20190715000000");
+    check("D:20190715103", "D:20190715100000");
+    check("D:2019071510304", "D:20190715103000");
+
+    // Complete fields must be in the valid range
+    checkExpected("D:201900", false);
+    checkExpected("D:20190700", false);
+}
+
+TEST_CASE("TestParseW3CMissingFields")
+{
+    REQUIRE(PdfDate::ParseW3C("2019").ToStringW3C().GetString() == "2019-01-01T00:00:00");
+    REQUIRE(PdfDate::ParseW3C("2019-07").ToStringW3C().GetString() == "2019-07-01T00:00:00");
+
+    // Fields are separated, so a single digit is not ambiguous
+    REQUIRE(PdfDate::ParseW3C("2019-7").ToStringW3C().GetString() == "2019-07-01T00:00:00");
+}
+
 TEST_CASE("TestParseDateValid")
 {
     // (Sun Feb 05 2012 13:24:56 GMT+0000)

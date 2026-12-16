@@ -205,8 +205,14 @@ bool tryParse(const string_view& dateStr, chrono::seconds& secondsFromEpoch, nul
             goto End;
         if (tryReadShiftChar(dateStr, pos, zoneShift))
             goto ParseShift;
+        size_t fieldPos = pos;
         if (!parseFixLenNumber(dateStr, pos, f.len, f.min, f.max, *f.out))
             return false;
+
+        // Like Adobe Reader, handle truncated fields after the year as
+        // if they were missing, eg. "D:20197" is 2019/01/01
+        if (f.out != &y && pos - fieldPos < f.len)
+            *f.out = f.min;
     }
 
     // After all fields, check for trailing shift or end
@@ -356,6 +362,10 @@ void inferTimeComponents(int y, int m, int d, int h, int M, int s,
     bool hasZoneShift, int zoneShift, int zoneHour, int zoneMin,
     chrono::seconds& secondsFromEpoch, nullable<chrono::minutes>& minutesFromUtc)
 {
+    // ISO 32000-2:2020, 7.9.4 Dates: "The default values for MM and DD shall be both 01"
+    // Promote month and day if missing or truncated, eg. "D:2012", "D:20120"
+    m = std::max(m, 1);
+    d = std::max(d, 1);
     secondsFromEpoch = (chrono::local_days(chrono::year(y) / m / d) + chrono::hours(h) + chrono::minutes(M) + chrono::seconds(s)).time_since_epoch();
     if (hasZoneShift)
     {
@@ -364,7 +374,7 @@ void inferTimeComponents(int y, int m, int d, int h, int M, int s,
     }
     else
     {
-        // ISO 32000-1:2008, 7.9.4 Dates:
+        // ISO 32000-2:2020, 7.9.4 Dates:
         // "If no UT information is specified, the relationship of
         // the specified time to UT shall be considered to be GMT"
         // NOTE: UTC is the successor of GMT and in PDF context
