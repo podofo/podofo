@@ -242,7 +242,7 @@ bool PdfParser::tryRebuildCrossReference(InputStreamDevice& device)
 
     try
     {
-        device.Seek(m_MagicOffset + PDF_MAGIC_LENGHT);
+        device.Seek(magicOffset + PDF_MAGIC_LENGHT);
         string_view token;
         PdfTokenType tokenType;
         vector<pair<uint32_t, size_t>> numbers;

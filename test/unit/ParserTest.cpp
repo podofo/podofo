@@ -3160,6 +3160,31 @@ trailer
     ASSERT_THROW_WITH_ERROR_CODE(doc.LoadFromBuffer(noHeaderPdf), PdfErrorCode::InvalidPDF);
 }
 
+TEST_CASE("TestRebuildXRefJunkBeforeHeader")
+{
+    // The unclosed string before the header must not be read when recovering the objects
+    constexpr string_view junkPdf = R"(Some long junk (before the header
+%PDF-1.7
+1 0 obj
+<</Type/Catalog/Pages 2 0 R>>
+endobj
+2 0 obj
+<</Type/Pages/Kids[3 0 R]/Count 1>>
+endobj
+3 0 obj
+<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>
+endobj
+trailer
+<</Root 1 0 R/Size 4>>
+startxref
+999999
+%%EOF
+)";
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(junkPdf);
+    REQUIRE(doc.GetPages().GetCount() == 1);
+}
+
 TEST_CASE("TestElementAccessorsAfterUnload")
 {
     // The wrapper accessors reload an unloaded object instead of using the freed container
