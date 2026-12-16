@@ -346,6 +346,9 @@ void PdfEncrypt::EnsureEncryptionInitialized(const PdfString& documentId, PdfEnc
 
     GenerateEncryptionKey(documentId.GetRawData(), context.GetAuthResult(), context.GetCryptCtx(),
         m_uValue, m_oValue, context.m_encryptionKey);
+    // /U and /O are 48 bytes long with revisions 5 and 6, 32 bytes long otherwise
+    m_uValueSize = m_rValue >= 5 ? 48 : 32;
+    m_oValueSize = m_uValueSize;
     context.m_documentId = documentId.GetRawData();
 
     PODOFO_INVARIANT(!m_initialized);
@@ -595,6 +598,8 @@ void PdfEncrypt::InitFromValues(PdfEncryptionAlgorithm algorithm, PdfKeyLength k
     m_pValue = pValue;
     std::memcpy(m_uValue, uValue.data(), uValue.size());
     std::memcpy(m_oValue, oValue.data(), oValue.size());
+    m_uValueSize = (unsigned char)uValue.size();
+    m_oValueSize = (unsigned char)oValue.size();
     m_EncryptMetadata = encryptedMetadata;
     m_IsParsed = true;
     m_initialized = true;
