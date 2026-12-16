@@ -68,9 +68,11 @@ void PdfParser::Parse(InputStreamDevice& device)
     if (m_PdfVersion != PdfVersion::Unknown)
         clear();
 
+    // Without a valid header it's not a PDF, don't attempt any recovery
+    ReadHeader(device);
+
     try
     {
-        ReadHeader(device);
         ReadDocumentStructure(device);
         ReadObjectEntries(device);
 

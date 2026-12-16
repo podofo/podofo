@@ -3139,6 +3139,27 @@ TEST_CASE("TestModifiedCompressedObjectPreservesObjectStream")
     ASSERT_EQUAL(doc.GetPages().GetCount(), 1u);
 }
 
+TEST_CASE("TestLoadMissingHeader")
+{
+    // The document could be recovered, but there's no "%PDF-" header
+    constexpr string_view noHeaderPdf = R"(Not a PDF
+1 0 obj
+<</Type/Catalog/Pages 2 0 R>>
+endobj
+2 0 obj
+<</Type/Pages/Kids[3 0 R]/Count 1>>
+endobj
+3 0 obj
+<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>
+endobj
+trailer
+<</Root 1 0 R/Size 4>>
+%%EOF
+)";
+    PdfMemDocument doc;
+    ASSERT_THROW_WITH_ERROR_CODE(doc.LoadFromBuffer(noHeaderPdf), PdfErrorCode::InvalidPDF);
+}
+
 TEST_CASE("TestElementAccessorsAfterUnload")
 {
     // The wrapper accessors reload an unloaded object instead of using the freed container
