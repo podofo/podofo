@@ -49,18 +49,17 @@ bool PdfCIDToGIDMap::TryMapCIDToGID(unsigned cid, unsigned& gid) const
     return true;
 }
 
-void PdfCIDToGIDMap::ExportTo(PdfObject& descendantFont)
+void PdfCIDToGIDMap::ExportTo(PdfObject& descendantFont) const
 {
     auto& cidToGidMap = descendantFont.MustGetDocument().GetObjects().CreateDictionaryObject();
     descendantFont.GetDictionary().AddKeyIndirect("CIDToGIDMap"_n, cidToGidMap);
     auto& stream = cidToGidMap.GetOrCreateStream();
     auto output = stream.GetOutputStream();
-    unsigned previousCid = 0;
+    unsigned cid = 0;
     array<char, 2> entry;
     for (auto& pair : m_cidToGidMap)
     {
         entry = { };
-        unsigned cid = previousCid;
         for (; cid < pair.first; cid++)
         {
             // Write zeroes for missing mappings
@@ -69,7 +68,7 @@ void PdfCIDToGIDMap::ExportTo(PdfObject& descendantFont)
 
         utls::WriteUInt16BE(entry.data(), (uint16_t)pair.second);
         output.Write(entry.data(), 2);
-        previousCid = cid;
+        cid++;
     }
 }
 

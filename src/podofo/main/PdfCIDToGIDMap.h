@@ -29,7 +29,7 @@ namespace PoDoFo
 
     public:
         bool TryMapCIDToGID(unsigned cid, unsigned& gid) const;
-        void ExportTo(PdfObject& descendantFont);
+        void ExportTo(PdfObject& descendantFont) const;
 
     public:
         unsigned GetSize() const;
