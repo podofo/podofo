@@ -8,6 +8,7 @@
 #include <utf8cpp/utf8.h>
 
 #include <podofo/private/PdfEncodingPrivate.h>
+#include <podofo/private/PdfCIDToGIDMap.h>
 #include <podofo/private/PdfStandard14FontData.h>
 #include <podofo/private/outstringstream.h>
 

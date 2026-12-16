@@ -3,6 +3,8 @@
 - `PdfInfo`: Removed the public constructors: accordingly to the 1.x API conventions
 they were not intended to be part of it. Use `PdfInfo::TryCreateFromObject` to
 parse a `PdfInfo` from an object
+- `PdfCIDToGIDMap`: Removed from the public API. It was never meant to be public:
+it was not exported and no public method returned or accepted it
 - `PdfSignatureEncryption`: Deprecated in favor of `PdfSigningAlgorithm`, which
 also enumerates DSA and the PQC algorithms. `PdfSignatureEncryption` had no use
 in the public API, other than setting a deprecated and unused field in

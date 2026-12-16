@@ -5,6 +5,7 @@
 #include "PdfEncodingFactory.h"
 
 #include <podofo/private/PdfEncodingPrivate.h>
+#include <podofo/private/PdfCIDToGIDMap.h>
 
 #include "PdfObject.h"
 #include "PdfDictionary.h"

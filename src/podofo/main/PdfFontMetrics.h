@@ -7,7 +7,6 @@
 
 #include "PdfString.h"
 #include "PdfCMapEncoding.h"
-#include "PdfCIDToGIDMap.h"
 #include <podofo/auxiliary/Matrix.h>
 #include <podofo/auxiliary/Corners.h>
 

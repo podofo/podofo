@@ -9,6 +9,7 @@
 #include <thread>
 
 #include <podofo/private/FreetypePrivate.h>
+#include <podofo/private/PdfCIDToGIDMap.h>
 #ifdef PODOFO_ENABLE_AFDKO
 #include <podofo/private/FontUtilsAFDKO.h>
 #endif
@@ -304,6 +305,18 @@ startxref
     ASSERT_EQUAL(metrics.GetGlyphWidth(0, PdfGlyphAccess::ReadMetrics), 0.7);
     ASSERT_EQUAL(metrics.GetGlyphWidth(1114110, PdfGlyphAccess::ReadMetrics), 0.7);
     ASSERT_EQUAL(metrics.GetGlyphWidth(1114111, PdfGlyphAccess::ReadMetrics), 0.5);
+}
+
+TEST_CASE("TestExportCIDToGIDMap")
+{
+    PdfMemDocument doc;
+    auto& fontObj = doc.GetObjects().CreateDictionaryObject("Font"_n);
+    const PdfCIDToGIDMap map(CIDToGIDMap{ { 0, 5 }, { 1, 7 }, { 5, 9 } });
+    map.ExportTo(fontObj);
+
+    // Unmapped CIDs are filled with zeroes
+    auto data = fontObj.GetDictionary().MustFindKey("CIDToGIDMap").MustGetStream().GetCopy();
+    REQUIRE(data == "\x00\x05\x00\x07\x00\x00\x00\x00\x00\x00\x00\x09"sv);
 }
 
 TEST_CASE("TestFontStretchString")

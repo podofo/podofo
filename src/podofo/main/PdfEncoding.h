@@ -7,7 +7,6 @@
 #include "PdfEncodingMap.h"
 #include "PdfString.h"
 #include "PdfObject.h"
-#include "PdfCIDToGIDMap.h"
 
 namespace PoDoFo
 {

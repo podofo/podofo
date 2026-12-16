@@ -3,8 +3,9 @@
 
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include "PdfCIDToGIDMap.h"
-#include "PdfDictionary.h"
-#include "PdfDocument.h"
+
+#include <podofo/main/PdfDictionary.h>
+#include <podofo/main/PdfDocument.h>
 
 using namespace std;
 using namespace PoDoFo;

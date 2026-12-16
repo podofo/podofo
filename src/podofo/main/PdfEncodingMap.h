@@ -8,7 +8,6 @@
 #include "PdfDeclarations.h"
 #include "PdfObject.h"
 #include "PdfCharCodeMap.h"
-#include "PdfCIDToGIDMap.h"
 
 namespace PoDoFo {
 
@@ -17,6 +16,9 @@ class PdfFont;
 class PdfFontMetrics;
 class PdfEncodingFactory;
 class PdfDifferenceMap;
+class PdfCIDToGIDMap;
+
+using PdfCIDToGIDMapConstPtr = std::shared_ptr<const PdfCIDToGIDMap>;
 
 /// A PdfEncodingMap is a low level interface to convert
 /// between utf8 and encoded strings in and to determine

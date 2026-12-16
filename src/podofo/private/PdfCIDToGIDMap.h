@@ -4,8 +4,7 @@
 #ifndef PDF_CID_TO_GID_MAP_H
 #define PDF_CID_TO_GID_MAP_H
 
-#include "PdfDeclarations.h"
-#include "PdfObject.h"
+#include <podofo/main/PdfObject.h>
 
 namespace PoDoFo
 {
@@ -39,8 +38,6 @@ namespace PoDoFo
     private:
         CIDToGIDMap m_cidToGidMap;
     };
-
-    using PdfCIDToGIDMapConstPtr = std::shared_ptr<const PdfCIDToGIDMap>;
 }
 
 #endif // PDF_CID_TO_GID_MAP_H
