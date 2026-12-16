@@ -910,3 +910,15 @@ TEST_CASE("TestFunctionExportRange")
     REQUIRE(dict.MustGetKey("Domain").GetArray()[1].GetReal() == 1);
     REQUIRE(dict.MustGetKey("Range").GetArray()[1].GetReal() == 2);
 }
+
+TEST_CASE("TestExponentialFunctionDefaults")
+{
+    // ISO 32000-2:2020 Table 40: /C0 defaults to [0.0], /C1 to [1.0]
+    PdfMemDocument doc;
+    auto def = std::make_shared<PdfExponentialFunctionDefinition>(2, vector<double>{ 0, 1 });
+    REQUIRE(def->GetC0() == vector<double>{ 0 });
+    REQUIRE(def->GetC1() == vector<double>{ 1 });
+    auto fn = doc.CreateFunction(def);
+    REQUIRE(!fn->GetDictionary().HasKey("C0"));
+    REQUIRE(!fn->GetDictionary().HasKey("C1"));
+}

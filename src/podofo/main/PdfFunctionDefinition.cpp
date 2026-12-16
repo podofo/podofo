@@ -162,8 +162,8 @@ PdfExponentialFunctionDefinition::PdfExponentialFunctionDefinition(double interp
     if (m_C0.size() == 0)
         m_C0.push_back(0);
 
-    if (m_C0.size() == 0)
-        m_C0.push_back(1);
+    if (m_C1.size() == 0)
+        m_C1.push_back(1);
 
     if (m_C0.size() != m_C1.size())
         PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidInput, "The c0 array size must match c1");
