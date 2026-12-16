@@ -146,6 +146,8 @@ string_view PdfError::ErrorName(PdfErrorCode code)
             return "PdfErrorCode::ChangeOnImmutable"sv;
         case PdfErrorCode::ItemAlreadyPresent:
             return "PdfErrorCode::ItemAlreadyPresent"sv;
+        case PdfErrorCode::XmpMetadataError:
+            return "PdfErrorCode::XmpMetadataError"sv;
         case PdfErrorCode::OpenSSLError:
             return "PdfErrorCode::OpenSSLError"sv;
         case PdfErrorCode::SignatureVerificationError:
