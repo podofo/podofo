@@ -80,29 +80,23 @@ bool PdfCharCodeMap::IsTrivialIdentity() const
         if (m_Ranges.size() != 0)
             return false;
 
-        // Determine the range of the current mappings
+        // Codes are unique only if they all have the same size
+        if (m_Limits.MinCodeSize != m_Limits.MaxCodeSize)
+            return false;
+
+        // Being the codes unique, there are no discontinuities if
+        // the range size equals the container size
         unsigned rangeSize = m_Limits.LastChar.Code - m_Limits.FirstChar.Code + 1;
         if (m_Mappings.size() != rangeSize)
             return false;
 
         // Ensure the mappings are an identity
-        auto it = m_Mappings.begin();
-        auto end = m_Mappings.end();
-        unsigned prev = it->first.Code - 1;
-        do
+        for (auto& pair : m_Mappings)
         {
-            if (it->second.GetSize() > 1
-                || it->first.Code != *it->second
-                || it->first.Code > (prev + 1))
-            {
+            if (pair.second.GetSize() != 1 || pair.first.Code != *pair.second)
                 return false;
-            }
+        }
 
-            prev = it->first.Code;
-            it++;
-        } while (it != end);
-
-        // If there are no discontinuities then it's an identity
         return true;
     }
 

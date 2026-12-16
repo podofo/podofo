@@ -232,6 +232,22 @@ end
     REQUIRE(map.GetCharMap().IsTrivialIdentity());
 }
 
+TEST_CASE("TestMappingsTrivialIdentity")
+{
+    // The insertion order of the mappings is not relevant
+    PdfCharCodeMap map;
+    for (unsigned code : { 3u, 0u, 1u, 2u, 4u })
+        map.PushMapping(PdfCharCode(code, 2), (codepoint)code);
+    REQUIRE(map.IsTrivialIdentity());
+
+    // <00> and <0000> are different codes, and <0001> is missing
+    PdfCharCodeMap mixedMap;
+    mixedMap.PushMapping(PdfCharCode(0, 2), U'\0');
+    mixedMap.PushMapping(PdfCharCode(0, 1), U'\0');
+    mixedMap.PushMapping(PdfCharCode(2, 2), U'\2');
+    REQUIRE(!mixedMap.IsTrivialIdentity());
+}
+
 TEST_CASE("TestCMapShiftedRangeNotIdentity")
 {
     // A single contiguous range that maps its codes to
