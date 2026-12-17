@@ -198,7 +198,7 @@ TEST_CASE("TestCharNameSuffix")
     dict.AddKey("Differences"_n, diffArr);
     auto encoding = PdfDifferenceEncoding::CreateFromObject(PdfObject(dict),
         *PdfFontMetricsStandard14::Create(PdfStandard14FontType::Helvetica));
-    const PdfName* name;
+    const PdfName* name = nullptr;
     CodePointSpan codePoints;
     REQUIRE(encoding->GetDifferences().TryGetMappedName(97, name, codePoints));
     REQUIRE(*name == "a.sc");

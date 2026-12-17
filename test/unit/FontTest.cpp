@@ -419,6 +419,28 @@ TEST_CASE("TestTrueTypeWinAnsiWithoutSymbolicFlags")
     REQUIRE(gid == 1);
 }
 
+TEST_CASE("TestTrueTypeSuffixedGlyphName")
+{
+    // The font has both "Eng" (U+014A, "Ŋ"), which is in the cmap, and its variant
+    // "Eng.alt1": the latter must be looked up by name in the post table.
+    // NOTE: "Eng" is not in StandardEncoding, so only the variant maps to U+014A
+    PdfMemDocument doc;
+    doc.Load(TestUtils::GetTestInputFilePath("PostTableGlyphNames.pdf"));
+    auto& fontObj = *doc.GetPages().GetPageAt(0).GetResources().GetResource(PdfResourceType::Font, "F1");
+    string fontData;
+    TestUtils::ReadTestInputFileTo(fontData, "Fonts/NotoSans-Regular.ttf");
+    fontObj.GetDictionary().MustFindKey("FontDescriptor").GetDictionary().MustFindKey("FontFile2").MustGetStream().SetData(fontData);
+    PdfArray differences;
+    differences.Add(static_cast<int64_t>(65));
+    differences.Add(PdfName("Eng.alt1"));
+    fontObj.GetDictionary().MustFindKey("Encoding").GetDictionary().AddKey("Differences"_n, differences);
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(fontObj, font));
+    unsigned gid;
+    REQUIRE(font->TryGetGID(U'\u014A', PdfGlyphAccess::FontProgram, gid));
+    REQUIRE(gid == 1629);
+}
+
 TEST_CASE("TestType3ProxyFontMissingCharProc")
 {
     // The /Differences name of the Type3 font has no entry in /CharProcs:

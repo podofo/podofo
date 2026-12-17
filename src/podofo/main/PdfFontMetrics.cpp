@@ -861,8 +861,13 @@ PdfCIDToGIDMapConstPtr getIntrinsicCIDToGIDMapTrueType(FT_Face face, const PdfEn
             }
         }
 
-        if (codePoints.GetSize() != 1)
+        // Names with a suffix (eg. "a.sc") are not in the AGL and their code point is the
+        // one of the plain glyph, so they must be looked up directly in the "post" table
+        if (codePoints.GetSize() != 1
+            || (name != nullptr && name->GetString().find('.') != string_view::npos))
+        {
             goto TryPost;
+        }
 
         // "Finally, the Unicode value shall be mapped to a glyph description according to the (x, y) subtable"
         if (inverseUnicodeMap == nullptr)
