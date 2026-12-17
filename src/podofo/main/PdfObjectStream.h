@@ -96,7 +96,7 @@ private:
     PdfObjectStream(PdfObject& parent, std::unique_ptr<PdfObjectStreamProvider>&& provider);
 
 public:
-    virtual ~PdfObjectStream();
+    ~PdfObjectStream();
 
     PdfObjectOutputStream GetOutputStreamRaw(bool append = false);
 
