@@ -159,8 +159,10 @@ void PdfCatalog::SetPageMode(nullable<PdfPageMode> mode)
 
 void PdfCatalog::SetUseFullScreen()
 {
-    // if current mode is anything but "don't care", we need to move that to non-full-screen
-    setViewerPreference("NonFullScreenPageMode"_n, PdfObject(GetDictionary().MustFindKey("PageMode")));
+    // If there's a current mode, we need to move that to non-full-screen
+    auto pageModeObj = GetDictionary().FindKey("PageMode");
+    if (pageModeObj != nullptr)
+        setViewerPreference("NonFullScreenPageMode"_n, PdfObject(*pageModeObj));
 
     SetPageMode(PdfPageMode::FullScreen);
 }
