@@ -732,8 +732,8 @@ PdfCIDToGIDMapConstPtr PdfEncodingMapSimple::GetIntrinsicCIDToGIDMap(const PdfDi
             // WinAnsiEncoding, or if the font descriptor’s Nonsymbolic flag is set,
             // the PDF processor shall create a table that maps from character codes
             // to glyph names"
-            if (typeid(baseEncoding) == typeid(PdfWinAnsiEncoding) 
-                || typeid(baseEncoding) == typeid(PdfMacRomanEncoding)
+            if (typeid(*baseEncoding) == typeid(PdfWinAnsiEncoding)
+                || typeid(*baseEncoding) == typeid(PdfMacRomanEncoding)
                 || (metrics.GetFlags() & PdfFontDescriptorFlags::NonSymbolic) != PdfFontDescriptorFlags::None)
             {
                 return getIntrinsicCIDToGIDMapTrueType(face, *baseEncoding, differences);

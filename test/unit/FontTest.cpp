@@ -369,6 +369,22 @@ TEST_CASE("TestTrueTypePostTableGlyphName")
     REQUIRE(gid == 1);
 }
 
+TEST_CASE("TestTrueTypeWinAnsiWithoutSymbolicFlags")
+{
+    // The /WinAnsiEncoding is enough to map the codes to glyph
+    // names, also when the font is not flagged as non-symbolic
+    PdfMemDocument doc;
+    doc.Load(TestUtils::GetTestInputFilePath("Fonts", "PostTableGlyphNames.pdf"));
+    auto& fontObj = *doc.GetPages().GetPageAt(0).GetResources().GetResource(PdfResourceType::Font, "F1");
+    fontObj.GetDictionary().MustFindKey("FontDescriptor").GetDictionary().AddKey("Flags"_n, static_cast<int64_t>(0));
+    fontObj.GetDictionary().MustFindKey("Encoding").GetDictionary().AddKey("BaseEncoding"_n, "WinAnsiEncoding"_n);
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(fontObj, font));
+    unsigned gid;
+    REQUIRE(font->TryGetGID(U'A', PdfGlyphAccess::FontProgram, gid));
+    REQUIRE(gid == 1);
+}
+
 TEST_CASE("TestType3ProxyFontMissingCharProc")
 {
     // The /Differences name of the Type3 font has no entry in /CharProcs:
