@@ -156,7 +156,7 @@ TEST_CASE("TestCMapHugeBfcharDestination")
     // point in the reverse map, walked recursively. The destination is cut
     // to the 512 bytes the specification allows
     PdfMemDocument doc;
-    doc.Load(TestUtils::GetTestInputFilePath("Fonts", "HugeBfcharDestination.pdf"));
+    doc.Load(TestUtils::GetTestInputFilePath("HugeBfcharDestination.pdf"));
     auto& resources = doc.GetPages().GetPageAt(0).GetResources();
     unique_ptr<PdfFont> font;
     REQUIRE(PdfFont::TryCreateFromObject(*resources.GetResource(PdfResourceType::Font, "F1"), font));

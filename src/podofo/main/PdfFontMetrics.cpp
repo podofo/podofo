@@ -833,7 +833,7 @@ PdfCIDToGIDMapConstPtr getIntrinsicCIDToGIDMapTrueType(FT_Face face, const PdfEn
 
     // Iterate all the codes of the encoding
     CIDToGIDMap map;
-    const PdfName* name = nullptr;
+    const PdfName* name;
     CodePointSpan codePoints;
     unique_ptr<PdfNameHashMap<unsigned>> fontPostMap;
     PdfNameHashMap<unsigned>::const_iterator found;
@@ -844,6 +844,8 @@ PdfCIDToGIDMapConstPtr getIntrinsicCIDToGIDMapTrueType(FT_Face face, const PdfEn
     // Iterate all the range, as the base encoding may be narrow
     for (unsigned code = 0; code <= 0xFFU; code++)
     {
+        name = nullptr;
+
         // If there's a difference, use that instead
         if (differences == nullptr || !differences->TryGetMappedName((unsigned char)code, name, codePoints))
         {
