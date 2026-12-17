@@ -81,7 +81,7 @@ PdfIndirectObjectList::PdfIndirectObjectList(PdfDocument& document, const PdfInd
     m_Document(&document),
     m_LastObjectNumber(rhs.m_LastObjectNumber),
     m_FreeObjects(rhs.m_FreeObjects),
-    m_UnavailableObjects(rhs.m_UnavailableObjects),
+    m_unavailableObjects(rhs.m_unavailableObjects),
     m_observer(nullptr),
     m_StreamFactory(nullptr)
 {
@@ -108,7 +108,10 @@ void PdfIndirectObjectList::Clear()
     m_Objects.clear();
     m_LastObjectNumber = 0;
     m_FreeObjects.clear();
-    m_UnavailableObjects.clear();
+    m_unavailableObjects.clear();
+    // Keep the set alive, as its reference may have been handed out
+    if (m_unavailableObjectsSet != nullptr)
+        m_unavailableObjectsSet->clear();
     m_freeObjectsDelta.clear();
     m_compressedObjectStreams.clear();
 }
@@ -184,7 +187,7 @@ PdfReference PdfIndirectObjectList::getNextFreeObject()
 
         // Check also if the object number it not available,
         // e.g. it reached maximum generation number (65535)
-        if (m_UnavailableObjects.find(nextObjectNum) == m_UnavailableObjects.end())
+        if (!IsUnavailableObject(nextObjectNum))
             break;
 
         nextObjectNum++;
@@ -281,9 +284,47 @@ void PdfIndirectObjectList::AddFreeObjectUnchecked(const PdfReference& reference
 
 void PdfIndirectObjectList::AddUnavailableObject(uint32_t objNum)
 {
-    m_UnavailableObjects.insert(objNum);
+    AddUnavailableObjectNoDelta(objNum);
     m_freeObjectsDelta.insert(objNum);
+}
+
+void PdfIndirectObjectList::AddUnavailableObjectNoDelta(uint32_t objNum)
+{
+    if (objNum >= m_unavailableObjects.size())
+    {
+        // NOTE: vector<bool>::resize may allocate just the new size, while
+        // the parser adds objects in increasing order
+        if (objNum >= m_unavailableObjects.capacity())
+            m_unavailableObjects.reserve(std::max((size_t)objNum + 1, m_unavailableObjects.capacity() * 2));
+
+        m_unavailableObjects.resize((size_t)objNum + 1);
+    }
+
+    m_unavailableObjects[objNum] = true;
+    if (m_unavailableObjectsSet != nullptr)
+        m_unavailableObjectsSet->insert(objNum);
+
     tryIncrementLastObjectNumber(objNum);
+}
+
+bool PdfIndirectObjectList::IsUnavailableObject(uint32_t objNum) const
+{
+    return objNum < m_unavailableObjects.size() && m_unavailableObjects[objNum];
+}
+
+const PdfObjectNumSet& PdfIndirectObjectList::GetUnavailableObjects() const
+{
+    if (m_unavailableObjectsSet == nullptr)
+    {
+        m_unavailableObjectsSet.reset(new PdfObjectNumSet());
+        for (uint32_t i = 0; i < m_unavailableObjects.size(); i++)
+        {
+            if (m_unavailableObjects[i])
+                m_unavailableObjectsSet->insert(m_unavailableObjectsSet->end(), i);
+        }
+    }
+
+    return *m_unavailableObjectsSet;
 }
 
 void PdfIndirectObjectList::AddCompressedObjectStream(uint32_t objectNum)

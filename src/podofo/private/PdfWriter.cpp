@@ -276,7 +276,7 @@ void PdfWriter::WritePdfObjects(OutputStreamDevice& device, const PdfIndirectObj
             }
             else
             {
-                PODOFO_ASSERT(objects.GetUnavailableObjects().find(objNum) != objects.GetUnavailableObjects().end());
+                PODOFO_ASSERT(objects.IsUnavailableObject(objNum));
                 xref.AddUnavailableObject(objNum);
             }
         }
