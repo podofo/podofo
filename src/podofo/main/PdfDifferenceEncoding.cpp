@@ -360,6 +360,14 @@ void PdfDifferenceEncoding::buildReverseMap()
     if (m_reverseMap != nullptr)
         return;
 
+    // The last pushed code wins: push glyph variants (eg. "a.sc") first, so
+    // they are used only if no other code maps to the same code points
+    for (auto& diff : m_differences)
+    {
+        if (diff.Name.GetString().find('.') != string_view::npos)
+            PoDoFo::PushMappingReverseMap(m_reverseMap, diff.CodePoints, PdfCharCode(diff.Code, 1));
+    }
+
     auto& limits = m_baseEncoding->GetLimits();
 
     // Iterate all the codes of the encoding
@@ -372,8 +380,9 @@ void PdfDifferenceEncoding::buildReverseMap()
     {
         if (m_differences.TryGetMappedName((unsigned char)code, name, codePoints))
         {
-            // If there's a difference, use that instead
-            PoDoFo::PushMappingReverseMap(m_reverseMap, codePoints, PdfCharCode((unsigned char)code, 1));
+            // If there's a difference, use that instead. Skip already inserted suffixed names
+            if (name->GetString().find('.') == string_view::npos)
+                PoDoFo::PushMappingReverseMap(m_reverseMap, codePoints, PdfCharCode((unsigned char)code, 1));
             continue;
         }
 

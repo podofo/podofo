@@ -205,6 +205,29 @@ TEST_CASE("TestCharNameSuffix")
     REQUIRE(u32string(codePoints.data(), codePoints.size()) == U"a");
 }
 
+TEST_CASE("TestCharNameSuffixReverseMap")
+{
+    PdfArray diffArr;
+    diffArr.Add(static_cast<int64_t>(97));
+    diffArr.Add(PdfName("a"));
+    diffArr.Add(static_cast<int64_t>(200));
+    diffArr.Add(PdfName("a.sc"));
+    diffArr.Add(PdfName("Amacron.sc"));
+    PdfDictionary dict;
+    dict.AddKey("Differences"_n, diffArr);
+    auto encoding = PdfDifferenceEncoding::CreateFromObject(PdfObject(dict),
+        *PdfFontMetricsStandard14::Create(PdfStandard14FontType::Helvetica));
+
+    // The plain glyph is preferred over the variant with a higher code
+    PdfCharCode code;
+    REQUIRE(encoding->TryGetCharCode(U'a', code));
+    REQUIRE(code.Code == 97);
+
+    // The variant is used when there's no plain glyph
+    REQUIRE(encoding->TryGetCharCode(U'\u0100', code));
+    REQUIRE(code.Code == 201);
+}
+
 TEST_CASE("TestCharNameUnicodeValues")
 {
     REQUIRE(getCodePointsFromCharName("uni0041") == U"A");
