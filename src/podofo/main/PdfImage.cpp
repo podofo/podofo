@@ -1147,7 +1147,7 @@ static void pngReadFromMemory(png_structp png, png_bytep data, png_size_t length
 
 void PdfImage::loadFromPngData(const unsigned char* data, size_t len, charbuff& buffer, PdfImageInfo& info)
 {
-    if (len < 8 || png_sig_cmp((png_bytep)data, 0, 8))
+    if (len < 8 || png_sig_cmp(data, 0, 8))
         PODOFO_RAISE_ERROR_INFO(PdfErrorCode::UnsupportedImageFormat, "The buffer could not be recognized as a PNG file");
 
     PngMemoryBuffer memBuffer = { data, len, 8 };
