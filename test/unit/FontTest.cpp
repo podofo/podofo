@@ -387,6 +387,22 @@ TEST_CASE("TestTrueTypePostTableIncompleteCmap")
     REQUIRE(!font->TryGetGID(U'Z', PdfGlyphAccess::FontProgram, gid));
 }
 
+TEST_CASE("TestTrueTypeMacRomanCmap")
+{
+    // The font has just a (1, 0) Mac Roman cmap: the characters
+    // must be looked up there by their Mac Roman code
+    PdfMemDocument doc;
+    doc.Load(TestUtils::GetTestInputFilePath("TrueTypeMacRomanCmap.pdf"));
+    auto& resources = doc.GetPages().GetPageAt(0).GetResources();
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(*resources.GetResource(PdfResourceType::Font, "F1"), font));
+    unsigned gid;
+    REQUIRE(font->TryGetGID(U'\u00E6', PdfGlyphAccess::FontProgram, gid));
+    REQUIRE(gid == 9);
+    // U+00BE "threequarters" is not in Mac Roman, where 0xBE is the code of "ae"
+    REQUIRE(!font->TryGetGID(U'\u00BE', PdfGlyphAccess::FontProgram, gid));
+}
+
 TEST_CASE("TestTrueTypeWinAnsiWithoutSymbolicFlags")
 {
     // The /WinAnsiEncoding is enough to map the codes to glyph

@@ -865,10 +865,12 @@ PdfCIDToGIDMapConstPtr getIntrinsicCIDToGIDMapTrueType(FT_Face face, const PdfEn
             goto TryPost;
 
         // "Finally, the Unicode value shall be mapped to a glyph description according to the (x, y) subtable"
-        if (inverseUnicodeMap == nullptr || !inverseUnicodeMap->TryGetCharCode(codePoints, charCode))
+        if (inverseUnicodeMap == nullptr)
             index = FT_Get_Char_Index(face, *codePoints);
-        else
+        else if (inverseUnicodeMap->TryGetCharCode(codePoints, charCode))
             index = FT_Get_Char_Index(face, charCode.Code);
+        else
+            index = 0; // The character is not in the Mac OS encoding
 
         if (index != 0)
         {
