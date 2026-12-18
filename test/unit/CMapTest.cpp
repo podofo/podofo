@@ -149,6 +149,33 @@ TEST_CASE("TestCMapRangeAtCodeSpaceEnd")
     REQUIRE(!map2.TryGetCodePoints(PdfCharCode(0xFFFFFFFF, 4), codePoints));
 }
 
+TEST_CASE("TestCMapRangesDifferentCodeSizes")
+{
+    // <80> and <0080> are different codes: the 1-byte and
+    // the 2-byte ranges don't overlap and are both kept
+    string_view input =
+        "2 begincodespacerange\n"
+        "<80> <FF>\n"
+        "<0000> <00FF>\n"
+        "endcodespacerange\n"
+        "2 beginbfrange\n"
+        "<80> <FF> <0041>\n"
+        "<0000> <00FF> <00B0>\n"
+        "endbfrange\n"sv;
+
+    SpanStreamDevice device(input);
+    auto cmap = PdfCMapEncoding::Parse(device);
+    auto& map = cmap.GetCharMap();
+    REQUIRE(map.GetRanges().size() == 2);
+    CodePointSpan codePoints;
+    REQUIRE(map.TryGetCodePoints(PdfCharCode(0x80, 1), codePoints));
+    REQUIRE(*codePoints == U'A');
+    REQUIRE(map.TryGetCodePoints(PdfCharCode(0x80, 2), codePoints));
+    REQUIRE(*codePoints == (char32_t)(0xB0 + 0x80));
+    // A 1-byte code is not found in the 2-byte range
+    REQUIRE(!map.TryGetCodePoints(PdfCharCode(0x10, 1), codePoints));
+}
+
 TEST_CASE("TestCMapHugeBfcharDestination")
 {
     // The /ToUnicode of the font maps code 0x41 to a 100000 code points

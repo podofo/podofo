@@ -513,7 +513,8 @@ void PoDoFo::AppendToUnicodeEntriesTo(OutputStream& stream, const PdfCharCodeMap
                 }
 
                 it--;
-                if (code.Code > it->GetSrcCodeHi().Code)
+                if (it->SrcCodeLo.CodeSpaceSize != code.CodeSpaceSize
+                    || code.Code > it->GetSrcCodeHi().Code)
                 {
                     // The code is out of this range
                     continue;

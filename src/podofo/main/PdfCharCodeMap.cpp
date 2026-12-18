@@ -102,6 +102,10 @@ bool PdfCharCodeMap::IsTrivialIdentity() const
 
     if (m_Ranges.size() != 0)
     {
+        // Codes are unique only if they all have the same size
+        if (m_Limits.MinCodeSize != m_Limits.MaxCodeSize)
+            return false;
+
         unsigned rangeUpper = numeric_limits<unsigned>::max();
         auto it = m_Ranges.begin();
         do
@@ -229,7 +233,8 @@ void PdfCharCodeMap::PushRange(const PdfCharCode& srcCodeLo, unsigned rangeSize,
         if (inserted.first != m_Ranges.begin())
         {
             auto it = std::prev(inserted.first);
-            if (it->SrcCodeLo.Code + it->Size > srcCodeLo.Code)
+            if (it->SrcCodeLo.CodeSpaceSize == srcCodeLo.CodeSpaceSize
+                && it->SrcCodeLo.Code + it->Size > srcCodeLo.Code)
             {
                 // Previous range overlaps new one
                 invalidRanges = true;
@@ -300,7 +305,8 @@ bool PdfCharCodeMap::TryGetCodePoints(const PdfCharCode& codeUnit, CodePointSpan
     if (foundRange != m_Ranges.begin())
     {
         foundRange--;
-        if (codeUnit.Code < foundRange->SrcCodeLo.Code + foundRange->Size)
+        if (foundRange->SrcCodeLo.CodeSpaceSize == codeUnit.CodeSpaceSize
+            && codeUnit.Code < foundRange->SrcCodeLo.Code + foundRange->Size)
         {
             fetchCodePoints(codePoints, codeUnit, *foundRange);
             return true;
@@ -397,8 +403,10 @@ bool PdfCharCodeMap::tryFixNextRanges(const CodeUnitRanges::iterator& it, unsign
     bool hasInvalidRanges = false;
     while (curr != m_Ranges.end())
     {
-        // Try to find nodes with overlapping range
-        if (prevRangeCodeUpper > curr->SrcCodeLo.Code)
+        // Try to find nodes with overlapping range. Ranges are
+        // ordered by code size, so the next ones have a bigger size
+        if (curr->SrcCodeLo.CodeSpaceSize == it->SrcCodeLo.CodeSpaceSize
+            && prevRangeCodeUpper > curr->SrcCodeLo.Code)
         {
             // The current range is invalid, extract it
             hasInvalidRanges = true;

@@ -24,6 +24,10 @@ PdfCharCode::PdfCharCode(unsigned code, unsigned char codeSpaceSize)
 
 bool PdfCharCode::operator<(const PdfCharCode& rhs) const
 {
+    // Codes of different sizes are different codes, eg. <80> and <0080>
+    if (CodeSpaceSize != rhs.CodeSpaceSize)
+        return CodeSpaceSize < rhs.CodeSpaceSize;
+
     return Code < rhs.Code;
 }
 
