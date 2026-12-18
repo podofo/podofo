@@ -111,7 +111,7 @@ void PoDoFo::GetXMPMetadata(xmlNodePtr description, PdfMetadataStore& metadata)
 
     childElement = utls::FindChildElement(description, "xmp"_ns, "CreatorTool");
     if (childElement != nullptr)
-        metadata.Creator = getListElementText(childElement);
+        metadata.Creator = getElementText(childElement);
 
     childElement = utls::FindChildElement(description, "pdf"_ns, "Producer");
     if (childElement != nullptr)
