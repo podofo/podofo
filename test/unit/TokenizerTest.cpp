@@ -98,6 +98,19 @@ TEST_CASE("TestReference")
     Test("4 1 R", PdfDataType::Reference);
 }
 
+TEST_CASE("TestTwoNumbersAtEnd")
+{
+    // The second number, read ahead to look for a reference, must not be lost
+    SpanStreamDevice device("123 456"sv);
+    PdfTokenizer tokenizer;
+    PdfVariant variant;
+    REQUIRE(tokenizer.TryReadNextVariant(device, variant));
+    REQUIRE(variant.GetNumber() == 123);
+    REQUIRE(tokenizer.TryReadNextVariant(device, variant));
+    REQUIRE(variant.GetNumber() == 456);
+    REQUIRE(!tokenizer.TryReadNextVariant(device, variant));
+}
+
 TEST_CASE("TestString")
 {
     // testing strings
