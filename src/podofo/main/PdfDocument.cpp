@@ -26,14 +26,14 @@ namespace
 }
 
 static PdfObject& copyPageObject(PdfIndirectObjectList& dest, const PdfObject& srcPageObj,
-    unordered_map<PdfReference, PdfReference>& mappedObjects);
+    unordered_map<PdfReference, PdfReference>& mappedObjects, bool clone = false);
 static void copyReferencedObjects(PdfObject& obj, const PdfIndirectObjectList& src,
-    PdfIndirectObjectList& dest, unordered_map<PdfReference, PdfReference>& mappedObjects);
+    PdfIndirectObjectList& dest, unordered_map<PdfReference, PdfReference>& mappedObjects, bool newObjCreated);
 static void copyReferencedChild(PdfObject& child, const PdfIndirectObjectList& src,
     PdfIndirectObjectList& dest, unordered_map<PdfReference, PdfReference>& mappedObjects,
     vector<PdfObject*>& pending);
 static PdfObject& copyIndirectObject(PdfIndirectObjectList& dest,
-    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects);
+    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects, bool& newObjCreated);
 
 PdfDocument::PdfDocument(bool empty) :
     m_Objects(*this),
@@ -157,7 +157,7 @@ void PdfDocument::AppendDocumentPages(const PdfDocument& doc)
 void PdfDocument::InsertDocumentPageAt(unsigned atIndex, const PdfDocument& doc, unsigned pageIndex,
     unordered_map<PdfReference, PdfReference>& mappedObjects)
 {
-    auto& newObj = copyPageObject(m_Objects, doc.GetPages().GetPageAt(pageIndex).GetObject(), mappedObjects);
+    auto& newObj = copyPageObject(m_Objects, doc.GetPages().GetPageAt(pageIndex).GetObject(), mappedObjects, true /* clone */);
     m_Pages->InsertPageAt(atIndex, unique_ptr<PdfPage>(new PdfPage(newObj)));
 
     // TODO: merge name trees
@@ -181,7 +181,8 @@ void PdfDocument::appendOutlineItems(PdfOutlineItem& destParent, const PdfOutlin
     while (srcItem != nullptr)
     {
         // Copy the outline item object (its dictionary with Title, Dest, A, C, F, SE, Count keys)
-        auto& newObj = copyIndirectObject(m_Objects, srcItem->GetObject(), mappedObjects);
+        bool newObjCreated;
+        auto& newObj = copyIndirectObject(m_Objects, srcItem->GetObject(), mappedObjects, newObjCreated);
 
         // Remove navigation keys - they will be rebuilt by the tree structure
         newObj.GetDictionary().RemoveKey("First");
@@ -192,7 +193,7 @@ void PdfDocument::appendOutlineItems(PdfOutlineItem& destParent, const PdfOutlin
         newObj.GetDictionary().RemoveKey("Count");
 
         // Remap references within the item (e.g. Dest array entries, action objects)
-        copyReferencedObjects(newObj, srcObjects, m_Objects, mappedObjects);
+        copyReferencedObjects(newObj, srcObjects, m_Objects, mappedObjects, newObjCreated);
 
         // Construct without parent so InsertChild's same-tree check passes
         unique_ptr<PdfOutlineItem> destItem(new PdfOutlineItem(newObj, nullptr, nullptr));
@@ -351,7 +352,7 @@ Rect PdfDocument::FillXObjectFromPage(PdfXObjectForm& xobj, const PdfPage& page,
         if (resourcesObj != nullptr)
         {
             PdfObject resourcesCopy(*resourcesObj);
-            copyReferencedObjects(resourcesCopy, sourceDoc.GetObjects(), m_Objects, *mappedObjects);
+            copyReferencedObjects(resourcesCopy, sourceDoc.GetObjects(), m_Objects, *mappedObjects, true);
             xobj.GetDictionary().AddKey("Resources"_n, std::move(resourcesCopy));
         }
 
@@ -361,7 +362,7 @@ Rect PdfDocument::FillXObjectFromPage(PdfXObjectForm& xobj, const PdfPage& page,
         if (groupObj != nullptr)
         {
             PdfObject groupCopy(*groupObj);
-            copyReferencedObjects(groupCopy, sourceDoc.GetObjects(), m_Objects, *mappedObjects);
+            copyReferencedObjects(groupCopy, sourceDoc.GetObjects(), m_Objects, *mappedObjects, true);
             xobj.GetDictionary().AddKey("Group"_n, std::move(groupCopy));
         }
     }
@@ -397,7 +398,7 @@ Rect PdfDocument::FillXObjectFromPage(PdfXObjectForm& xobj, const PdfPage& page,
 
             auto& apObjCopy = m_Objects.CreateObject(*annotApObj);
             if (!isSameDoc)
-                copyReferencedObjects(apObjCopy, sourceDoc.GetObjects(), m_Objects, *mappedObjects);
+                copyReferencedObjects(apObjCopy, sourceDoc.GetObjects(), m_Objects, *mappedObjects, true);
 
             // Ensure it has a /Subtype /Form
             apObjCopy.GetDictionary().AddKey("Subtype"_n, "Form"_n);
@@ -812,15 +813,27 @@ unique_ptr<PdfFileSpec> PdfDocument::CreateFileSpec()
 }
 
 PdfObject& copyPageObject(PdfIndirectObjectList& dest, const PdfObject& srcPageObj,
-    unordered_map<PdfReference, PdfReference>& mappedObjects)
+    unordered_map<PdfReference, PdfReference>& mappedObjects, bool clone)
 {
     auto& srcObjects = srcPageObj.MustGetDocument().GetObjects();
 
-    // Create the new page object as a copy of the source page
-    auto& newPageObj = copyIndirectObject(dest, srcPageObj, mappedObjects);
+    // Create the new page object as a copy of the source page.
+    // clone==true: A page already imported with the same map is copied again, as it is placed once more
+    // clone==false: Reuse previous copy if present
+    bool newObjCreated;
+    auto& newPageObj = clone ?
+        dest.CreateObject(srcPageObj) :
+        copyIndirectObject(dest, srcPageObj, mappedObjects, newObjCreated);
+    if (clone) {
+        mappedObjects[srcPageObj.GetIndirectReference()] = newPageObj.GetIndirectReference();
+        newObjCreated = true;
+    }
 
     // Remove the Parent key - it will be set by the destination page tree
     newPageObj.GetDictionary().RemoveKey("Parent");
+
+    // Resolve inheritable attributes from the source page tree
+    PdfObject inheritedAttributes;
 
     // Resolve inheritable attributes from the source page tree and
     // copy them directly into the new page object
@@ -840,12 +853,19 @@ PdfObject& copyPageObject(PdfIndirectObjectList& dest, const PdfObject& srcPageO
         // Look up the attribute in the source page's parent chain
         auto attrib = srcPageObj.GetDictionary().FindKeyParent(attribName);
         if (attrib != nullptr)
-            newPageObj.GetDictionary().AddKey(attribName, *attrib);
+            inheritedAttributes.GetDictionary().AddKey(attribName, *attrib);
     }
 
-    // Recursively copy all indirect objects referenced by the page,
-    // including the inherited attributes added above
-    copyReferencedObjects(newPageObj, srcObjects, dest, mappedObjects);
+    // Only process the inherited attributes if the page was already copied
+    if (!newObjCreated)
+        copyReferencedObjects(inheritedAttributes, srcObjects, dest, mappedObjects, true);
+
+    // Add the (possibly remapped) attributes to the page
+    for (auto& pair : inheritedAttributes.GetDictionary())
+        newPageObj.GetDictionary().AddKey(pair.first, pair.second);
+
+    // Process the page only if it was newly created
+    copyReferencedObjects(newPageObj, srcObjects, dest, mappedObjects, newObjCreated);
 
     return newPageObj;
 }
@@ -854,11 +874,12 @@ PdfObject& copyPageObject(PdfIndirectObjectList& dest, const PdfObject& srcPageO
 // indirect object into dest and remapping the references in-place.
 // The depth of the tree is unbounded in a hostile document
 static void copyReferencedObjects(PdfObject& obj, const PdfIndirectObjectList& src,
-    PdfIndirectObjectList& dest, unordered_map<PdfReference, PdfReference>& mappedObjects)
+    PdfIndirectObjectList& dest, unordered_map<PdfReference, PdfReference>& mappedObjects, bool newObjCreated)
 {
     PdfDictionary* dict;
     PdfArray* arr;
-    vector<PdfObject*> pending{ &obj };
+    vector<PdfObject*> pending;
+    if (newObjCreated) pending.push_back(&obj);
     while (pending.size() != 0)
     {
         auto curr = pending.back();
@@ -904,9 +925,10 @@ static void copyReferencedChild(PdfObject& child, const PdfIndirectObjectList& s
             }
             else
             {
-                auto& copied = copyIndirectObject(dest, *srcChild, mappedObjects);
+                bool newObjCreated;
+                auto& copied = copyIndirectObject(dest, *srcChild, mappedObjects, newObjCreated);
                 child = PdfObject(copied.GetIndirectReference());
-                pending.push_back(&copied);
+                if (newObjCreated) pending.push_back(&copied);
             }
         }
         else
@@ -923,7 +945,8 @@ static void copyReferencedChild(PdfObject& child, const PdfIndirectObjectList& s
 // Copy an indirect object from a source document into dest, registering it in mappedObjects.
 // If the object was already copied, returns the existing mapped object.
 static PdfObject& copyIndirectObject(PdfIndirectObjectList& dest,
-    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects)
+    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects,
+    bool& newObjCreated)
 {
     auto srcRef = srcObj.GetIndirectReference();
     auto found = mappedObjects.find(srcRef);
@@ -932,12 +955,15 @@ static PdfObject& copyIndirectObject(PdfIndirectObjectList& dest,
         // NOTE: The mapped object may have been removed meanwhile, e.g. by
         // a garbage collection: in that case the source is copied again
         auto mapped = dest.GetObject(found->second);
-        if (mapped != nullptr)
+        if (mapped != nullptr) {
+            newObjCreated = false;
             return *mapped;
+	}
     }
 
     // Create the new indirect object as a copy of the source
     auto& newObj = dest.CreateObject(srcObj);
     mappedObjects[srcRef] = newObj.GetIndirectReference();
+    newObjCreated = true;
     return newObj;
 }
