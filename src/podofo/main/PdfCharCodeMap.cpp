@@ -277,8 +277,6 @@ void PdfCharCodeMap::PushRange(const PdfCharCode& srcCodeLo, unsigned rangeSize,
 
     updateLimits(srcCodeLo);
     auto srcCodeHi = PdfCharCode(srcCodeLo.Code + rangeSize - 1, srcCodeLo.CodeSpaceSize);
-    if (srcCodeHi.Code < m_Limits.LastChar.Code)
-        m_Limits.LastChar = srcCodeHi;
     if (srcCodeHi.Code > m_Limits.LastChar.Code)
         m_Limits.LastChar = srcCodeHi;
 

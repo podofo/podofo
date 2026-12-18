@@ -328,6 +328,16 @@ TEST_CASE("TestMappingsTrivialIdentity")
     REQUIRE(!mixedMap.IsTrivialIdentity());
 }
 
+TEST_CASE("TestCharCodeMapRangeLimits")
+{
+    // A range pushed below the last code must not lower it
+    PdfCharCodeMap map;
+    map.PushMapping(PdfCharCode(1000, 2), U'A');
+    map.PushRange(PdfCharCode(0, 2), 10, U'a');
+    REQUIRE(map.GetLimits().FirstChar.Code == 0);
+    REQUIRE(map.GetLimits().LastChar.Code == 1000);
+}
+
 TEST_CASE("TestCMapShiftedRangeNotIdentity")
 {
     // A single contiguous range that maps its codes to
