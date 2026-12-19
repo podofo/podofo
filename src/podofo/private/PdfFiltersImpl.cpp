@@ -481,16 +481,25 @@ void PdfAscii85Filter::WidePut(unsigned tuple, int bytes) const
 #pragma endregion PdfFlateFilter
 
 PdfFlateFilter::PdfFlateFilter()
-    : m_buffer{ }, m_stream{ } { }
+    : m_buffer{ }, m_stream{ }, m_streamState(StreamState::None) { }
+
+PdfFlateFilter::~PdfFlateFilter()
+{
+    // A failed encoding or decoding is not ended by EndEncodeImpl()/EndDecodeImpl()
+    endStream();
+}
 
 void PdfFlateFilter::BeginEncodeImpl()
 {
+    endStream();
     m_stream.zalloc = Z_NULL;
     m_stream.zfree = Z_NULL;
     m_stream.opaque = Z_NULL;
 
-    if (deflateInit(&m_stream, Z_DEFAULT_COMPRESSION))
+    if (deflateInit(&m_stream, Z_DEFAULT_COMPRESSION) != Z_OK)
         PODOFO_RAISE_ERROR(PdfErrorCode::FlateError);
+
+    m_streamState = StreamState::Deflating;
 }
 
 void PdfFlateFilter::EncodeBlockImpl(const char* buffer, size_t len)
@@ -535,19 +544,22 @@ void PdfFlateFilter::EncodeBlockInternal(const char* buffer, size_t len, int nMo
 void PdfFlateFilter::EndEncodeImpl()
 {
     this->EncodeBlockInternal(nullptr, 0, Z_FINISH);
-    deflateEnd(&m_stream);
+    endStream();
 }
 
 void PdfFlateFilter::BeginDecodeImpl(const PdfDictionary* decodeParms)
 {
+    endStream();
     m_stream.zalloc = Z_NULL;
     m_stream.zfree = Z_NULL;
     m_stream.opaque = Z_NULL;
 
-    m_Predictor = PdfPredictorDecoder::Create(decodeParms);
-
     if (inflateInit(&m_stream) != Z_OK)
         PODOFO_RAISE_ERROR(PdfErrorCode::FlateError);
+
+    m_streamState = StreamState::Inflating;
+    // NOTE: Created last: a failed init leaves no predictor, and if this throws the stream is still ended
+    m_Predictor = PdfPredictorDecoder::Create(decodeParms);
 }
 
 void PdfFlateFilter::DecodeBlockImpl(const char* buffer, size_t len)
@@ -570,8 +582,6 @@ void PdfFlateFilter::DecodeBlockImpl(const char* buffer, size_t len)
             {
             FlateError:
                 PoDoFo::LogMessage(PdfLogSeverity::Error, "Flate Decoding Error from ZLib: {}", flateErr);
-                (void)inflateEnd(&m_stream);
-
                 PODOFO_RAISE_ERROR(PdfErrorCode::FlateError);
             }
             case Z_DATA_ERROR:
@@ -614,8 +624,25 @@ void PdfFlateFilter::DecodeBlockImpl(const char* buffer, size_t len)
 
 void PdfFlateFilter::EndDecodeImpl()
 {
-    (void)inflateEnd(&m_stream);
-    m_Predictor.reset();
+    endStream();
+}
+
+void PdfFlateFilter::endStream()
+{
+    switch (m_streamState)
+    {
+        case StreamState::None:
+            return;
+        case StreamState::Deflating:
+            (void)deflateEnd(&m_stream);
+            break;
+        case StreamState::Inflating:
+            (void)inflateEnd(&m_stream);
+            m_Predictor.reset();
+            break;
+    }
+
+    m_streamState = StreamState::None;
 }
 
 #pragma endregion // PdfFlateFilter
@@ -712,6 +739,9 @@ PdfLZWFilter::PdfLZWFilter() :
     m_endReached(false)
 {
 }
+
+// NOTE: Defined here, where PdfPredictorDecoder is complete for the unique_ptr
+PdfLZWFilter::~PdfLZWFilter() { }
 
 void PdfLZWFilter::EncodeBlockImpl(const char*, size_t)
 {
