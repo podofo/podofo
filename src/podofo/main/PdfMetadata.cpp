@@ -13,13 +13,8 @@ using namespace std;
 using namespace PoDoFo;
 
 PdfMetadata::PdfMetadata(PdfDocument& doc)
-    : m_doc(&doc), m_metadata(nullptr), m_xmpSynced(false)
+    : m_doc(&doc), m_xmpSynced(false)
 {
-}
-
-PdfMetadata::~PdfMetadata()
-{
-    delete m_metadata;
 }
 
 void PdfMetadata::SetTitle(nullable<const PdfString&> title)
@@ -340,7 +335,6 @@ void PdfMetadata::invalidate()
 {
     m_metadata = nullptr;
     m_xmpSynced = false;
-    m_metadata = { };
 }
 
 void PdfMetadata::ensureInitialized()
@@ -348,7 +342,7 @@ void PdfMetadata::ensureInitialized()
     if (m_metadata != nullptr)
         return;
 
-    m_metadata = new PdfMetadataStore();
+    m_metadata.reset(new PdfMetadataStore());
     auto info = m_doc->GetInfo();
     if (info != nullptr)
     {

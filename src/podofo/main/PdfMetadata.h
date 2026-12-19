@@ -9,7 +9,6 @@
 
 namespace PoDoFo
 {
-    class PdfMetadataStore;
     class PdfDocument;
 
     class PODOFO_API PdfMetadata final
@@ -22,8 +21,6 @@ namespace PoDoFo
         PdfMetadata(PdfMetadata&) = delete;
 
     public:
-        ~PdfMetadata();
-
         /// Set the title of the document.
         /// @param title title
         void SetTitle(nullable<const PdfString&> title);
@@ -148,7 +145,7 @@ namespace PoDoFo
 
     private:
         PdfDocument* m_doc;
-        PdfMetadataStore* m_metadata;
+        std::unique_ptr<PdfMetadataStore> m_metadata;
         bool m_xmpSynced;
         std::unique_ptr<PdfXMPPacket> m_packet;
     };
