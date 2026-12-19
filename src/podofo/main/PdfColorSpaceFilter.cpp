@@ -442,27 +442,13 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
     auto& csTintFunc = objects.CreateDictionaryObject();
     
     csTintFunc.GetDictionary().AddKey("BitsPerSample"_n, static_cast<int64_t>(8));
-    
-    PdfArray decode;
-    decode.Add(static_cast<int64_t>(0));
-    decode.Add(static_cast<int64_t>(1));
-    decode.Add(static_cast<int64_t>(0));
-    decode.Add(static_cast<int64_t>(1));
-    decode.Add(static_cast<int64_t>(0));
-    decode.Add(static_cast<int64_t>(1));
-    decode.Add(static_cast<int64_t>(0));
-    decode.Add(static_cast<int64_t>(1));
-    csTintFunc.GetDictionary().AddKey("Decode"_n, decode);
+    // NOTE: /Encode and /Decode are omitted, as they default
+    // to [0 1], with /Size [2], and to /Range respectively
     
     PdfArray domain;
     domain.Add(static_cast<int64_t>(0));
     domain.Add(static_cast<int64_t>(1));
     csTintFunc.GetDictionary().AddKey("Domain"_n, domain);
-    
-    PdfArray encode;
-    encode.Add(static_cast<int64_t>(0));
-    encode.Add(static_cast<int64_t>(1));
-    csTintFunc.GetDictionary().AddKey("Encode"_n, encode);
     
     csTintFunc.GetDictionary().AddKey("Filter"_n, "FlateDecode"_n);
     csTintFunc.GetDictionary().AddKey("FunctionType"_n, PdfVariant(static_cast<int64_t>(0)));
