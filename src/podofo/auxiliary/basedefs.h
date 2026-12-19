@@ -43,18 +43,24 @@
 #define PODOFO_SHARED
 #endif
 
-#if defined(_MSC_VER)
+#if defined(_WIN32) || defined(__CYGWIN__)
+    // NOTE: Windows DLLs need explicit export/import with every compiler. Without
+    // dllimport, MinGW reaches data through auto-import, which may fail at runtime
     #define PODOFO_EXPORT __declspec(dllexport)
     #define PODOFO_IMPORT __declspec(dllimport)
-    #define PODOFO_DEPRECATED
 #else
-    // NOTE: In non MSVC compilers https://gcc.gnu.org/wiki/Visibility,
+    // NOTE: On ELF/Mach-O targets https://gcc.gnu.org/wiki/Visibility,
     // it's not necessary to distinct between exporting and importing
     // the symbols and for correct working of RTTI features is better
     // always set default visibility both when compiling and when using
     // the library. The symbol will not be re-exported by other libraries
     #define PODOFO_EXPORT __attribute__ ((visibility("default")))
     #define PODOFO_IMPORT __attribute__ ((visibility("default")))
+#endif
+
+#if defined(_MSC_VER)
+    #define PODOFO_DEPRECATED
+#else
     #define PODOFO_DEPRECATED __attribute__((__deprecated__))
 #endif
 
