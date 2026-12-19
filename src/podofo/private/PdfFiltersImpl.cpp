@@ -240,7 +240,7 @@ private:
 #pragma region PdfHexFilter
 
 PdfHexFilter::PdfHexFilter()
-    : m_DecodedByte(0), m_Low(true), m_EndReached(false)
+    : m_DecodedByte(0), m_ReadingLow(false), m_EndReached(false)
 {
 }
 
@@ -258,7 +258,7 @@ void PdfHexFilter::EncodeBlockImpl(const char* buffer, size_t len)
 void PdfHexFilter::BeginDecodeImpl(const PdfDictionary*)
 {
     m_DecodedByte = 0;
-    m_Low = true;
+    m_ReadingLow = false;
     m_EndReached = false;
 }
 
@@ -282,17 +282,17 @@ void PdfHexFilter::DecodeBlockImpl(const char* buffer, size_t len)
         if (!utls::TryGetHexValue(buffer[i], val))
             continue;
 
-        if (m_Low)
+        if (m_ReadingLow)
         {
-            m_DecodedByte = (char)val;
-            m_Low = false;
+            m_DecodedByte = (char)((m_DecodedByte << 4) | val);
+            m_ReadingLow = false;
+
+            GetStream().Write(m_DecodedByte);
         }
         else
         {
-            m_DecodedByte = (char)((m_DecodedByte << 4) | val);
-            m_Low = true;
-
-            GetStream().Write(m_DecodedByte);
+            m_DecodedByte = (char)val;
+            m_ReadingLow = true;
         }
     }
 }
@@ -301,7 +301,7 @@ void PdfHexFilter::EndDecodeImpl()
 {
     // An odd number of digits was read: the
     // missing last one is assumed to be 0
-    if (!m_Low)
+    if (m_ReadingLow)
         GetStream().Write((char)(m_DecodedByte << 4));
 }
 

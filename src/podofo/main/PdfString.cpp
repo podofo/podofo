@@ -157,7 +157,7 @@ PdfString PdfString::FromHexData(const string_view& hexView, const PdfStatefulEn
 
     unsigned char val;
     char decodedChar = 0;
-    bool low = true;
+    bool readingLow = false;
     for (size_t i = 0; i < len; i++)
     {
         char ch = hexView[i];
@@ -165,24 +165,24 @@ PdfString PdfString::FromHexData(const string_view& hexView, const PdfStatefulEn
             continue;
 
         (void)utls::TryGetHexValue(ch, val);
-        if (low)
+        if (readingLow)
         {
-            decodedChar = (char)(val & 0x0F);
-            low = false;
+            decodedChar = (char)((decodedChar << 4) | val);
+            readingLow = false;
+            buffer.push_back(decodedChar);
         }
         else
         {
-            decodedChar = (char)((decodedChar << 4) | val);
-            low = true;
-            buffer.push_back(decodedChar);
+            decodedChar = (char)(val & 0x0F);
+            readingLow = true;
         }
     }
 
-    if (!low)
+    if (readingLow)
     {
-        // an odd number of bytes was read,
-        // so the last byte is 0
-        buffer.push_back(decodedChar);
+        // ISO 32000-2:2020 7.3.4.3 Hexadecimal strings "if there is an
+        // odd number of digits - the final digit shall be assumed to be 0"
+        buffer.push_back((char)(decodedChar << 4));
     }
 
     if (encrypt != nullptr)

@@ -51,7 +51,7 @@ public:
 
 private:
     char m_DecodedByte;
-    bool m_Low;
+    bool m_ReadingLow;
     bool m_EndReached;
 };
 

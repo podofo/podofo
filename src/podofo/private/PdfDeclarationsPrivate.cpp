@@ -1319,7 +1319,7 @@ void utls::DecodeHexStringTo(charbuff& buffer, const string_view& hexView)
 
     unsigned char val;
     char decodedChar = 0;
-    bool low = true;
+    bool readingLow = false;
     for (size_t i = 0; i < len; i++)
     {
         char ch = hexView[i];
@@ -1327,16 +1327,16 @@ void utls::DecodeHexStringTo(charbuff& buffer, const string_view& hexView)
             continue;
 
         (void)utls::TryGetHexValue(ch, val);
-        if (low)
+        if (readingLow)
         {
-            decodedChar = (char)(val & 0x0F);
-            low = false;
+            decodedChar = (char)((decodedChar << 4) | val);
+            readingLow = false;
+            buffer.push_back(decodedChar);
         }
         else
         {
-            decodedChar = (char)((decodedChar << 4) | val);
-            low = true;
-            buffer.push_back(decodedChar);
+            decodedChar = (char)(val & 0x0F);
+            readingLow = true;
         }
     }
 }

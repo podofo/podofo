@@ -68,6 +68,13 @@ TEST_CASE("TestStringValidUtf8AfterBom")
     REQUIRE(str.GetString() == "A\xC3\x84" "ZZ");
 }
 
+TEST_CASE("TestHexStringOddDigits")
+{
+    // ISO 32000-2:2020 7.3.4.3 "Hexadecimal strings": the missing final digit is 0
+    auto str = PdfString::FromHexData("901FA");
+    REQUIRE(str.GetRawData() == "\x90\x1F\xA0"sv);
+}
+
 TEST_CASE("TestPdfDocEncoding")
 {
     const string src = "This string contains PdfDocEncoding Characters: ÄÖÜ";
