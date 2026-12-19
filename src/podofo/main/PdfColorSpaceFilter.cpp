@@ -473,10 +473,10 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
     {
         case PdfColorSpaceType::DeviceGray:
         {
-            char data[1 * 2];
+            unsigned char data[1 * 2];
             // Tint 0 is no colorant, i.e. white
-            data[0] = static_cast<char>(0xFF);
-            data[1] = static_cast<char>(static_cast<unsigned char>(m_AlternateColor.GetGrayScale() * 255));
+            data[0] = 0xFF;
+            data[1] = static_cast<unsigned char>(m_AlternateColor.GetGrayScale() * 255);
     
             PdfArray range;
             range.Add(static_cast<int64_t>(0));
@@ -487,7 +487,7 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
             size.Add(static_cast<int64_t>(2));
             csTintFunc.GetDictionary().AddKey("Size"_n, size);
     
-            csTintFunc.GetOrCreateStream().SetData(bufferview(data, 1 * 2));
+            csTintFunc.GetOrCreateStream().SetData(bufferview((const char*)data, 1 * 2));
     
             PdfArray csArr;
             csArr.Add("Separation"_n);
@@ -498,14 +498,14 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
         }
         case PdfColorSpaceType::DeviceRGB:
         {
-            char data[3 * 2];
+            unsigned char data[3 * 2];
             // Tint 0 is no colorant, i.e. white
-            data[0] = static_cast<char>(0xFF);
-            data[1] = static_cast<char>(0xFF);
-            data[2] = static_cast<char>(0xFF);
-            data[3] = static_cast<char> (m_AlternateColor.GetRed() * 255);
-            data[4] = static_cast<char> (m_AlternateColor.GetGreen() * 255);
-            data[5] = static_cast<char> (m_AlternateColor.GetBlue() * 255);
+            data[0] = 0xFF;
+            data[1] = 0xFF;
+            data[2] = 0xFF;
+            data[3] = static_cast<unsigned char>(m_AlternateColor.GetRed() * 255);
+            data[4] = static_cast<unsigned char>(m_AlternateColor.GetGreen() * 255);
+            data[5] = static_cast<unsigned char>(m_AlternateColor.GetBlue() * 255);
     
             PdfArray range;
             range.Add(static_cast<int64_t>(0));
@@ -520,7 +520,7 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
             size.Add(static_cast<int64_t>(2));
             csTintFunc.GetDictionary().AddKey("Size"_n, size);
     
-            csTintFunc.GetOrCreateStream().SetData(bufferview(data, 3 * 2));
+            csTintFunc.GetOrCreateStream().SetData(bufferview((const char*)data, 3 * 2));
     
             PdfArray csArr;
             csArr.Add("Separation"_n);
@@ -531,15 +531,15 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
         }
         case PdfColorSpaceType::DeviceCMYK:
         {
-            char data[4 * 2];
+            unsigned char data[4 * 2];
             data[0] = 0;
             data[1] = 0;
             data[2] = 0;
             data[3] = 0;
-            data[4] = static_cast<char> (m_AlternateColor.GetCyan() * 255);
-            data[5] = static_cast<char> (m_AlternateColor.GetMagenta() * 255);
-            data[6] = static_cast<char> (m_AlternateColor.GetYellow() * 255);
-            data[7] = static_cast<char> (m_AlternateColor.GetBlack() * 255);
+            data[4] = static_cast<unsigned char>(m_AlternateColor.GetCyan() * 255);
+            data[5] = static_cast<unsigned char>(m_AlternateColor.GetMagenta() * 255);
+            data[6] = static_cast<unsigned char>(m_AlternateColor.GetYellow() * 255);
+            data[7] = static_cast<unsigned char>(m_AlternateColor.GetBlack() * 255);
     
             PdfArray range;
             range.Add(static_cast<int64_t>(0));
@@ -562,7 +562,7 @@ PdfVariant PdfColorSpaceFilterSeparation::GetExportObject(PdfIndirectObjectList&
             csArr.Add("DeviceCMYK"_n);
             csArr.Add(csTintFunc.GetIndirectReference());
     
-            csTintFunc.GetOrCreateStream().SetData(bufferview(data, 4 * 2)); // set stream as last, so that it will work with PdfStreamedDocument
+            csTintFunc.GetOrCreateStream().SetData(bufferview((const char*)data, 4 * 2)); // set stream as last, so that it will work with PdfStreamedDocument
             return csArr;
         }
 
