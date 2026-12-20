@@ -8,9 +8,24 @@
 
 #include "PdfDeclarationsPrivate.h"
 #include "FontUtilsAFDKO.h"
-#include <afdko/include/cffwrite.h>
-#include <afdko/include/t1read.h>
-#include <afdko/include/cffread.h>
+
+// NOTE: Silence the AFDKO headers warnings: C4099/-Wmismatched-tags
+// (class declared also as struct) and C4100 (unreferenced parameter)
+#pragma warning(push)
+#pragma warning(disable: 4099 4100)
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wmismatched-tags"
+#endif
+
+#include <afdko5/c/shared/include/cffwrite.h>
+#include <afdko5/c/shared/include/t1read.h>
+#include <afdko5/c/shared/include/cffread_abs.h>
+
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
+#pragma warning(pop)
 
 #include <podofo/private/FreetypePrivate.h>
 
@@ -67,6 +82,29 @@ namespace
 
     typedef void(*SubsetCallback)(ConvCtxPtr h, GlyphSelector type, unsigned short id);
 
+    // Routes AFDKO diagnostics to PoDoFo logging, instead of the default std::cerr logger
+    class AFDKOLogger final : public slogger
+    {
+    public:
+        void msg(int level, const char* msg) override
+        {
+            (void)level;
+            PoDoFo::LogMessage(PdfLogSeverity::Debug, "AFDKO: {}", msg);
+        }
+        int set_context(const char* key, int level, const char* str) override
+        {
+            (void)key;
+            (void)level;
+            (void)str;
+            return log_context_new;
+        }
+        int clear_context(const char* key) override
+        {
+            (void)key;
+            return log_context_new;
+        }
+    };
+
     struct GlyphSubsetCtx
     {
         // The original callbacks
@@ -101,6 +139,7 @@ namespace
         cspan<PdfCharGIDInfo> subsetInfos;
         const PdfCIDSystemInfo* cidInfo = nullptr;
         GlyphSubsetCtx subsetCtx;
+        shared_ptr<slogger> logger = std::make_shared<AFDKOLogger>();
         struct // Font data segment
         {
             SegRefillFunc refill = nullptr; // Format-specific refill
@@ -246,7 +285,7 @@ static void setModeCFF(ConvCtxPtr h)
     if (h->cfw.ctx == nullptr)
     {
         // Create library context
-        h->cfw.ctx = cfwNew(&h->cb.mem, &h->cb.stm, CFW_CHECK_ARGS);
+        h->cfw.ctx = cfwNew(&h->cb.mem, &h->cb.stm, CFW_CHECK_ARGS, h->logger);
         if (h->cfw.ctx == nullptr)
             PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "cfw: can't init lib");
     }
@@ -297,9 +336,9 @@ static void subsetWidthCallback(abfGlyphCallbacks* cb, float hAdv)
 static void doSubset(ConvCtxPtr h, SubsetCallback callback)
 {
     // Enforce CID font
-    h->top->sup.flags |= ABF_CID_FONT;
-    h->top->cid.Registry.ptr = const_cast<char*>(h->cidInfo->Registry.GetString().data());
-    h->top->cid.Ordering.ptr = const_cast<char*>(h->cidInfo->Ordering.GetString().data());
+    h->top->sup.flags |= ABF_ROS_FONT;
+    h->top->cid.Registry.ptr = h->cidInfo->Registry.GetString().data();
+    h->top->cid.Ordering.ptr = h->cidInfo->Ordering.GetString().data();
     h->top->cid.Supplement = h->cidInfo->Supplement;
 
     // Override some callbacks with our implementation
@@ -332,17 +371,21 @@ static void doSubset(ConvCtxPtr h, SubsetCallback callback)
 
 static void callbackGlyphT1(ConvCtxPtr h, GlyphSelector type, unsigned short id)
 {
+    int rc;
     switch (type)
     {
         case sel_by_tag:
-            (void)t1rGetGlyphByTag(h->t1r.ctx, id, &h->cb.glyph);
+            rc = t1rGetGlyphByTag(h->t1r.ctx, id, &h->cb.glyph);
             break;
         case sel_by_cid:
-            (void)t1rGetGlyphByCID(h->t1r.ctx, id, &h->cb.glyph);
+            rc = t1rGetGlyphByCID(h->t1r.ctx, id, &h->cb.glyph);
             break;
         default:
             PODOFO_RAISE_ERROR(PdfErrorCode::InvalidEnumValue);
     }
+
+    if (rc != t1rSuccess)
+        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidFontData, "t1r: glyph {} not found", id);
 }
 
 // Read font with t1read library.
@@ -351,7 +394,7 @@ static void t1rReadFont(ConvCtxPtr h, long origin)
     if (h->t1r.ctx == nullptr)
     {
         // Initialize library
-        h->t1r.ctx = t1rNew(&h->cb.mem, &h->cb.stm, T1R_CHECK_ARGS);
+        h->t1r.ctx = t1rNew(&h->cb.mem, &h->cb.stm, T1R_CHECK_ARGS, h->logger);
         if (h->t1r.ctx == nullptr)
             PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "t1r: can't init lib");
     }
@@ -379,17 +422,21 @@ static void t1rReadFont(ConvCtxPtr h, long origin)
 
 static void callbackGlyphCFF(ConvCtxPtr h, GlyphSelector type, unsigned short id)
 {
+    int rc;
     switch (type)
     {
         case sel_by_tag:
-            (void)cfrGetGlyphByTag(h->cfr.ctx, id, &h->cb.glyph);
+            rc = cfrGetGlyphByTag(h->cfr.ctx, id, &h->cb.glyph);
             break;
         case sel_by_cid:
-            (void)cfrGetGlyphByCID(h->cfr.ctx, id, &h->cb.glyph);
+            rc = cfrGetGlyphByCID(h->cfr.ctx, id, &h->cb.glyph);
             break;
         default:
             PODOFO_RAISE_ERROR(PdfErrorCode::InvalidEnumValue);
     }
+
+    if (rc != cfrSuccess)
+        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidFontData, "cfr: glyph {} not found", id);
 }
 
 // Read font with cffread library.
@@ -397,7 +444,7 @@ static void cfrReadFont(ConvCtxPtr h, long origin, int ttcIndex)
 {
     if (h->cfr.ctx == NULL)
     {
-        h->cfr.ctx = cfrNew(&h->cb.mem, &h->cb.stm, CFR_CHECK_ARGS);
+        h->cfr.ctx = cfrNew(&h->cb.mem, &h->cb.stm, CFR_CHECK_ARGS, h->logger);
         if (h->cfr.ctx == NULL)
             PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "cfr: can't init lib");
     }
@@ -464,11 +511,6 @@ static void* stm_open(ctlStreamCallbacks* cb, int id, size_t size)
             return &h->t1r.tmp;
         case CFW_TMP_STREAM_ID:
             return &h->cfw.tmp;
-        case T1R_DBG_STREAM_ID:
-        case CFR_DBG_STREAM_ID:
-        case CFW_DBG_STREAM_ID:
-            // Return null stream
-            return nullptr;
         default:
             PODOFO_RAISE_ERROR(PdfErrorCode::InvalidEnumValue);
     }
@@ -584,7 +626,7 @@ static size_t stm_read(ctlStreamCallbacks* cb, void* stream_, char** ptr)
 
 // Write to stream
 static size_t stm_write(ctlStreamCallbacks* cb, void* stream_,
-    size_t count, char* ptr)
+    size_t count, const char* ptr)
 {
     (void)cb;
     auto type = *(StreamType*)stream_;
@@ -787,4 +829,14 @@ extern "C"
         PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidFontData, "AFDKO error {}", code);
     }
 #pragma warning(pop)
+}
+
+// NOTE: goadb.cpp is not compiled, as glyphs are never
+// ordered with a GlyphOrderAndAliasDB (CFW_ORDER_BY_GOADB):
+// stub GOADB methods that are actually called but not needed
+int32_t GOADB::getFinalAndOrder(const char* gname, const char** fin)
+{
+    (void)gname;
+    (void)fin;
+    PODOFO_RAISE_ERROR(PdfErrorCode::InternalLogic);
 }

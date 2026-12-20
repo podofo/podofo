@@ -28,7 +28,7 @@ PoDoFo bundles or includes code from the following third-party projects:
    - Copyright (c) 2025 Francesco Pretto
 
 2. Adobe Font Development Kit for OpenType [Optional, default enabled]
-   - Location: 3rdparty/adobe/afdko, src/podofo/private/FontUtils_AFDKO.cpp
+   - Location: 3rdparty/adobe/afdko5, src/podofo/private/FontUtilsAFDKO.cpp
    - License: Apache License 2.0
    - Copyright (c) 2014-2021 Adobe. All rights reserved.
 

@@ -11,20 +11,16 @@ if(NOT PODOFO_HAVE_JPEG_LIB)
     )
 endif()
 
-if(NOT PODOFO_ENABLE_AFDKO)
+if(PODOFO_ENABLE_AFDKO)
+    # NOTE: absfont.h includes the AFDKO resource headers without a path
+    set_property(SOURCE FontUtilsAFDKO.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+        "${PROJECT_SOURCE_DIR}/3rdparty/adobe/afdko5/c/shared/resource")
+else()
     # Remove AFDKO source if not needed
     list(REMOVE_ITEM SOURCE_FILES
         FontUtilsAFDKO.h
         FontUtilsAFDKO.cpp
-        FontUtilsAFDKO5.cpp
     )
-elseif(PODOFO_ENABLE_AFDKO5)
-    list(REMOVE_ITEM SOURCE_FILES FontUtilsAFDKO.cpp)
-    # NOTE: absfont.h includes the AFDKO resource headers without a path
-    set_property(SOURCE FontUtilsAFDKO5.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
-        "${PROJECT_SOURCE_DIR}/3rdparty/adobe/afdko5/c/shared/resource")
-else()
-    list(REMOVE_ITEM SOURCE_FILES FontUtilsAFDKO5.cpp)
 endif()
 
 if (NOT MSVC)
