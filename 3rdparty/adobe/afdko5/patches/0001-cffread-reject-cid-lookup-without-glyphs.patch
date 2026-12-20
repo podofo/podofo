@@ -1,0 +1,20 @@
+cffread: Reject a CID lookup on a font without glyphs
+
+cfrGetGlyphByCID reads the CID of the last entry of the glyph array without
+checking that the array has any entry. A CID keyed CFF with an empty
+CharStrings INDEX loads with a glyph count of 0, so the lookup read index -1
+of the array. t1read rejects such a font when loading it (t1rErrCIDMap)
+
+diff --git a/c/shared/cffread_abs.cpp b/c/shared/cffread_abs.cpp
+index 3d726d80..90a5f925 100644
+--- a/c/shared/cffread_abs.cpp
++++ b/c/shared/cffread_abs.cpp
+@@ -3017,7 +3017,7 @@ int cfrGetGlyphByCID(cfrCtx h, unsigned short cid, abfGlyphCallbacks *glyph_cb)
+     volatile unsigned short gid; /* volatile suppresses optimizer warning */
+     size_t index;
+ 
+-    if (!(h->flags & ROS_FONT))
++    if (!(h->flags & ROS_FONT) || h->glyphs.cnt == 0)
+         return cfrErrNoGlyph;
+ 
+     if (h->glyphs.array[h->glyphs.cnt - 1].cid == h->glyphs.cnt - 1) {
