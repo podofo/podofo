@@ -165,3 +165,75 @@ startxref
     REQUIRE(!decodeParms.HasStream());
     REQUIRE(decodeParms.GetDictionary().MustFindKey("Length").GetNumber() == 0);
 }
+
+TEST_CASE("TestAppendDocumentPagesForwardReference")
+{
+    // Two pages where a link annotation on the first page points to the
+    // object of the second page. The annotation destination is a forward
+    // reference that is reached, copied and walked while the first page
+    // subtree is copied; when AppendDocumentPages() then processes the
+    // second page, the already remapped subtree must not be interpreted
+    // again (see https://github.com/podofo/podofo/issues/382)
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R 6 0 R]/Count 2>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]/Contents 4 0 R/Annots[5 0 R]>>endobj
+4 0 obj<</Length 0>>stream
+
+endstream
+endobj
+5 0 obj<</Type/Annot/Subtype/Link/Rect[0 0 9 9]/Dest[6 0 R /XYZ 0 0 0]>>endobj
+6 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]/Contents 7 0 R>>endobj
+7 0 obj<</Length 0>>stream
+
+endstream
+endobj
+trailer<</Root 1 0 R/Size 8>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument src;
+    src.LoadFromBuffer(pdf);
+
+    // Append into a destination that already has objects, so destination
+    // reference numbering does not mirror the source numbering
+    PdfMemDocument dst;
+    dst.GetPages().CreatePage(Rect(0, 0, 50, 50));
+    dst.GetPages().AppendDocumentPages(src);
+
+    REQUIRE(dst.GetPages().GetCount() == 3);
+
+    string outputPath = TestUtils::GetTestOutputFilePath("TestAppendDocumentPagesForwardReference.pdf");
+    dst.Save(outputPath);
+
+    PdfMemDocument reloaded;
+    reloaded.Load(outputPath);
+
+    REQUIRE(reloaded.GetPages().GetCount() == 3);
+
+    // The second appended page keeps its own content stream
+    auto& appendedPage2 = reloaded.GetPages().GetPageAt(2);
+    auto* contentsKey = appendedPage2.GetObject().GetDictionary().GetKey("Contents");
+    REQUIRE(contentsKey != nullptr);
+    PdfReference contentsRef;
+    REQUIRE(contentsKey->TryGetReference(contentsRef));
+    auto* contentsObj = reloaded.GetObjects().GetObject(contentsRef);
+    REQUIRE(contentsObj != nullptr);
+    REQUIRE(contentsObj->HasStream());
+
+    // The link annotation on the first appended page still points to the
+    // object of the second appended page
+    auto* annotsKey = reloaded.GetPages().GetPageAt(1).GetObject().GetDictionary().GetKey("Annots");
+    REQUIRE(annotsKey != nullptr);
+    REQUIRE(annotsKey->GetArray().GetSize() == 1);
+    PdfReference annotRef;
+    REQUIRE(annotsKey->GetArray()[0].TryGetReference(annotRef));
+    auto* annotObj = reloaded.GetObjects().GetObject(annotRef);
+    REQUIRE(annotObj != nullptr);
+    auto* destKey = annotObj->GetDictionary().GetKey("Dest");
+    REQUIRE(destKey != nullptr);
+    PdfReference destPageRef;
+    REQUIRE(destKey->GetArray()[0].TryGetReference(destPageRef));
+    REQUIRE(destPageRef == appendedPage2.GetObject().GetIndirectReference());
+}

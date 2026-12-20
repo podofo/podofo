@@ -33,7 +33,8 @@ static void copyReferencedChild(PdfObject& child, const PdfIndirectObjectList& s
     PdfIndirectObjectList& dest, unordered_map<PdfReference, PdfReference>& mappedObjects,
     vector<PdfObject*>& pending);
 static PdfObject& copyIndirectObject(PdfIndirectObjectList& dest,
-    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects);
+    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects,
+    bool* created = nullptr);
 
 PdfDocument::PdfDocument(bool empty) :
     m_Objects(*this),
@@ -816,8 +817,12 @@ PdfObject& copyPageObject(PdfIndirectObjectList& dest, const PdfObject& srcPageO
 {
     auto& srcObjects = srcPageObj.MustGetDocument().GetObjects();
 
-    // Create the new page object as a copy of the source page
-    auto& newPageObj = copyIndirectObject(dest, srcPageObj, mappedObjects);
+    // Track whether the page object was copied by this call: the page may
+    // have already been copied (and its subtree walked) when a forward
+    // reference from an earlier page, such as the destination of a link
+    // annotation, reached it first
+    bool created;
+    auto& newPageObj = copyIndirectObject(dest, srcPageObj, mappedObjects, &created);
 
     // Remove the Parent key - it will be set by the destination page tree
     newPageObj.GetDictionary().RemoveKey("Parent");
@@ -831,6 +836,7 @@ PdfObject& copyPageObject(PdfIndirectObjectList& dest, const PdfObject& srcPageO
         "Rotate"_n,
     };
 
+    vector<PdfObject*> addedAttributes;
     for (auto& attribName : inheritableAttributes)
     {
         // Skip if the page already has this attribute directly
@@ -840,12 +846,24 @@ PdfObject& copyPageObject(PdfIndirectObjectList& dest, const PdfObject& srcPageO
         // Look up the attribute in the source page's parent chain
         auto attrib = srcPageObj.GetDictionary().FindKeyParent(attribName);
         if (attrib != nullptr)
-            newPageObj.GetDictionary().AddKey(attribName, *attrib);
+            addedAttributes.push_back(&newPageObj.GetDictionary().AddKey(attribName, *attrib));
     }
 
-    // Recursively copy all indirect objects referenced by the page,
-    // including the inherited attributes added above
-    copyReferencedObjects(newPageObj, srcObjects, dest, mappedObjects);
+    if (created)
+    {
+        // Recursively copy all indirect objects referenced by the page,
+        // including the inherited attributes added above
+        copyReferencedObjects(newPageObj, srcObjects, dest, mappedObjects);
+    }
+    else
+    {
+        // The subtree of the already existing copy holds references that were
+        // remapped to the destination when it was first walked: interpreting
+        // them again as source references corrupts the document. Only the
+        // inherited attributes added above still hold source references
+        for (auto* addedAttribute : addedAttributes)
+            copyReferencedObjects(*addedAttribute, srcObjects, dest, mappedObjects);
+    }
 
     return newPageObj;
 }
@@ -923,7 +941,8 @@ static void copyReferencedChild(PdfObject& child, const PdfIndirectObjectList& s
 // Copy an indirect object from a source document into dest, registering it in mappedObjects.
 // If the object was already copied, returns the existing mapped object.
 static PdfObject& copyIndirectObject(PdfIndirectObjectList& dest,
-    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects)
+    const PdfObject& srcObj, unordered_map<PdfReference, PdfReference>& mappedObjects,
+    bool* created)
 {
     auto srcRef = srcObj.GetIndirectReference();
     auto found = mappedObjects.find(srcRef);
@@ -933,11 +952,19 @@ static PdfObject& copyIndirectObject(PdfIndirectObjectList& dest,
         // a garbage collection: in that case the source is copied again
         auto mapped = dest.GetObject(found->second);
         if (mapped != nullptr)
+        {
+            if (created != nullptr)
+                *created = false;
+
             return *mapped;
+        }
     }
 
     // Create the new indirect object as a copy of the source
     auto& newObj = dest.CreateObject(srcObj);
     mappedObjects[srcRef] = newObj.GetIndirectReference();
+    if (created != nullptr)
+        *created = true;
+
     return newObj;
 }
