@@ -301,7 +301,9 @@ private:
     size_t drainTempBuffer(char* buffer, size_t len)
     {
         size_t count = std::min(len, m_tempEnd - m_tempPos);
-        std::memcpy(buffer, m_tempBuffer.data() + m_tempPos, count);
+        // NOTE: memcpy() from nullptr is UB in C++ even with a zero size
+        if (m_tempBuffer.data() != nullptr)
+            std::memcpy(buffer, m_tempBuffer.data() + m_tempPos, count);
         m_tempPos += count;
         return count;
     }
