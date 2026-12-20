@@ -361,6 +361,8 @@ PdfFontMetricsObject::PdfFontMetricsObject(const PdfDictionary& fontDict,
         // NOTE2: Found a document with "/FontWeight 400.0"
         // which is parsed correctly by Adobe Acrobat so just
         // read the value as double
+        // NOTE3: Accept the OpenType usWeightClass range 1-1000, as producers often
+        // copy it here, even if ISO 32000-2:2020 allows only 100, 200, ..., 900
         double weight = descriptorDict->FindKeyAsSafe<double>("FontWeight", -1);
         if (weight >= 1 && weight <= 1000)
             m_Weight = static_cast<short>(weight);
