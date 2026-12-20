@@ -1,0 +1,19 @@
+cffread: Forward the client logger to sfntread
+
+cfrNew creates the sfntread context without the logger it receives, so
+sfntread diagnostics always go to the default logger, which writes to
+std::cerr. A null logger still selects the sfntread default
+
+diff --git a/c/shared/cffread_abs.cpp b/c/shared/cffread_abs.cpp
+index 90a5f925..ad6d5b4b 100644
+--- a/c/shared/cffread_abs.cpp
++++ b/c/shared/cffread_abs.cpp
+@@ -285,7 +285,7 @@ cfrCtx cfrNew(ctlMemoryCallbacks *mem_cb, ctlStreamCallbacks *stm_cb,
+ 
+     /* Initialize service libraries */
+     dna_init(h);
+-    h->ctx.sfr = sfrNew(mem_cb, stm_cb, SFR_CHECK_ARGS);
++    h->ctx.sfr = sfrNew(mem_cb, stm_cb, SFR_CHECK_ARGS, logger);
+     if (h->ctx.sfr == NULL)
+         fatal(h, cfrErrSfntread);
+ 

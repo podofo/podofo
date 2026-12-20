@@ -285,7 +285,7 @@ cfrCtx cfrNew(ctlMemoryCallbacks *mem_cb, ctlStreamCallbacks *stm_cb,
 
     /* Initialize service libraries */
     dna_init(h);
-    h->ctx.sfr = sfrNew(mem_cb, stm_cb, SFR_CHECK_ARGS);
+    h->ctx.sfr = sfrNew(mem_cb, stm_cb, SFR_CHECK_ARGS, logger);
     if (h->ctx.sfr == NULL)
         fatal(h, cfrErrSfntread);
 
