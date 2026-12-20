@@ -1,0 +1,100 @@
+# AFDKO files vendored by PoDoFo. Don't edit the files in this folder:
+# regenerate them with update.cmake, see the usage there
+#
+# Upstream: https://github.com/adobe-type-tools/afdko
+#
+# The "revision" line pins the upstream commit. Every other line is a path
+# in the upstream repository, copied to the same path in this folder. Local
+# changes are kept as patches in "patches/", applied in name order after the
+# copy
+
+revision cef990e059a71644478d19c3c5fbb7c9e01dc0c6 # 5.0.1
+
+# NOTE: c/shared/goadb.cpp is omitted on purpose: only GOADB::getFinalAndOrder()
+# is referenced, by a glyph ordering (CFW_ORDER_BY_GOADB) PoDoFo never enables,
+# and PoDoFo defines a stub for it
+
+LICENSE.md
+c/shared/absfont/absfont.cpp
+c/shared/absfont/absfont_afm.cpp
+c/shared/absfont/absfont_compare.cpp
+c/shared/absfont/absfont_desc.cpp
+c/shared/absfont/absfont_draw.cpp
+c/shared/absfont/absfont_dump.cpp
+c/shared/absfont/absfont_metrics.cpp
+c/shared/absfont/absfont_path.cpp
+c/shared/cffread_abs.cpp
+c/shared/cffwrite/cffwrite.cpp
+c/shared/cffwrite/cffwrite_charset.cpp
+c/shared/cffwrite/cffwrite_charset.h
+c/shared/cffwrite/cffwrite_dict.cpp
+c/shared/cffwrite/cffwrite_dict.h
+c/shared/cffwrite/cffwrite_encoding.cpp
+c/shared/cffwrite/cffwrite_encoding.h
+c/shared/cffwrite/cffwrite_fdselect.cpp
+c/shared/cffwrite/cffwrite_fdselect.h
+c/shared/cffwrite/cffwrite_share.h
+c/shared/cffwrite/cffwrite_sindex.cpp
+c/shared/cffwrite/cffwrite_sindex.h
+c/shared/cffwrite/cffwrite_subr.cpp
+c/shared/cffwrite/cffwrite_subr.h
+c/shared/cffwrite/cffwrite_t2cstr.cpp
+c/shared/cffwrite/cffwrite_t2cstr.h
+c/shared/cffwrite/cffwrite_varstore.cpp
+c/shared/cffwrite/cffwrite_varstore.h
+c/shared/ctutil.c
+c/shared/dynarr.c
+c/shared/include/abfdesc.h
+c/shared/include/abferr.h
+c/shared/include/absfont.h
+c/shared/include/cffread_abs.h
+c/shared/include/cffwrite.h
+c/shared/include/cfrerr.h
+c/shared/include/cfwerr.h
+c/shared/include/ctlshare.h
+c/shared/include/ctutil.h
+c/shared/include/dynarr.h
+c/shared/include/goadb.h
+c/shared/include/namesupport.h
+c/shared/include/psterr.h
+c/shared/include/pstoken.h
+c/shared/include/safetime.h
+c/shared/include/sfntread.h
+c/shared/include/sfrerr.h
+c/shared/include/sha1.h
+c/shared/include/slogger.h
+c/shared/include/smem.h
+c/shared/include/supportdefines.h
+c/shared/include/supportexcept.h
+c/shared/include/supportfp.h
+c/shared/include/supportpublictypes.h
+c/shared/include/t1cerr.h
+c/shared/include/t1cstr.h
+c/shared/include/t1read.h
+c/shared/include/t1rerr.h
+c/shared/include/t2cerr.h
+c/shared/include/t2cstr.h
+c/shared/include/varsupport.h
+c/shared/namesupport.cpp
+c/shared/pstoken.cpp
+c/shared/resource/applestd.h
+c/shared/resource/dictops.h
+c/shared/resource/excs0.h
+c/shared/resource/exenc0.h
+c/shared/resource/exsubcs0.h
+c/shared/resource/isocs0.h
+c/shared/resource/stdenc0.h
+c/shared/resource/stdenc3.h
+c/shared/resource/stdstr0.h
+c/shared/resource/stdstr1.h
+c/shared/resource/txops.h
+c/shared/sfntread.cpp
+c/shared/sha1.c
+c/shared/slogger.cpp
+c/shared/smem.c
+c/shared/support/fixed.c
+c/shared/t1cstr.cpp
+c/shared/t1read.cpp
+c/shared/t1read_keys.h
+c/shared/t2cstr.cpp
+c/shared/varsupport.cpp
