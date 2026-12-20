@@ -95,6 +95,7 @@ endif()
 
 option(PODOFO_BUILD_STATIC "Build static libraries (.a/.lib)" FALSE)
 option(PODOFO_WITH_AFDKO "Enable AFDKO support" ON)
+option(PODOFO_WITH_AFDKO5 "Use AFDKO 5 in place of the legacy AFDKO code" OFF)
 # NOTE: It lets the compiler inline across translation units. When left empty it's
 # enabled only in shared builds, as static libraries objects would contain compiler
 # specific intermediate code that consumers may have to link with LTO
@@ -104,6 +105,9 @@ option(PODOFO_WITH_ASAN "Compile with address sanitizer instrumentation" FALSE)
 
 if(PODOFO_WITH_AFDKO)
     set(PODOFO_ENABLE_AFDKO TRUE)
+    if(PODOFO_WITH_AFDKO5)
+        set(PODOFO_ENABLE_AFDKO5 TRUE)
+    endif()
 endif()
 
 if(PODOFO_BUILD_STATIC)
