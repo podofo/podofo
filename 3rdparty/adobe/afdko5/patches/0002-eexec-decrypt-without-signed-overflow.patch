@@ -1,0 +1,67 @@
+pstoken, t1cstr: Compute eexec decryption state without signed overflow
+
+The decryption state is an unsigned short that, together with the cipher
+byte, is promoted to int, so (cipher + r) * 52845 can exceed INT_MAX, which
+is undefined behavior. Unsigned constants do the arithmetic in unsigned int
+and leave the 16 bit result unchanged
+
+diff --git a/c/shared/pstoken.cpp b/c/shared/pstoken.cpp
+index b91b9cc3..8962a3aa 100644
+--- a/c/shared/pstoken.cpp
++++ b/c/shared/pstoken.cpp
+@@ -199,7 +199,7 @@ static int ascii_decrypt(pstCtx h, size_t length, char *buf) {
+         else {
+             unsigned char cipher = hi_nib << 4 | nib;
+             *dst++ = cipher ^ (h->cipher.r >> 8);
+-            h->cipher.r = (cipher + h->cipher.r) * 52845 + 22719;
++            h->cipher.r = (cipher + h->cipher.r) * 52845u + 22719u;
+             hi_nib = -1;
+         }
+     } while (src < end);
+@@ -230,7 +230,7 @@ static int binary_decrypt(pstCtx h, size_t length, char *buf) {
+     for (i = 0; i < length; i++) {
+         unsigned char cipher = *src++;
+         *dst++ = cipher ^ (h->cipher.r >> 8);
+-        h->cipher.r = (cipher + h->cipher.r) * 52845 + 22719;
++        h->cipher.r = (cipher + h->cipher.r) * 52845u + 22719u;
+     }
+ 
+     return 0;
+diff --git a/c/shared/t1cstr.cpp b/c/shared/t1cstr.cpp
+index ac724c0b..2bf6ff8f 100644
+--- a/c/shared/t1cstr.cpp
++++ b/c/shared/t1cstr.cpp
+@@ -1494,13 +1494,13 @@ int t1cDecrypt(int lenIV, long *length, char *cipher, char *plain) {
+ 
+         /* Prime state from random initial bytes */
+         while (lenIV--)
+-            r = (*c++ + r) * 52845 + 22719;
++            r = (*c++ + r) * 52845u + 22719u;
+ 
+         /* Decrypt and copy bytes */
+         while (cnt--) {
+             unsigned char c1 = *c++;
+             *p++ = c1 ^ (r >> 8);
+-            r = (c1 + r) * 52845 + 22719;
++            r = (c1 + r) * 52845u + 22719u;
+         }
+     }
+     return t1cSuccess;
+@@ -1524,7 +1524,7 @@ int t1cUnprotect(int lenIV, long *length, char *cipher, char *plain) {
+         while (lenIV--) {
+             single = *c ^ (r2 >> 8);
+             r2 = (*c++ + r2) * 16477 + 21483;
+-            r1 = (single + r1) * 52845 + 22719;
++            r1 = (single + r1) * 52845u + 22719u;
+         }
+ 
+         /* Double decrypt and copy bytes */
+@@ -1533,7 +1533,7 @@ int t1cUnprotect(int lenIV, long *length, char *cipher, char *plain) {
+             single = c1 ^ (r2 >> 8);
+             r2 = (c1 + r2) * 16477 + 21483;
+             *p++ = single ^ (r1 >> 8);
+-            r1 = (single + r1) * 52845 + 22719;
++            r1 = (single + r1) * 52845u + 22719u;
+         }
+     }
+     return t1cSuccess;
