@@ -1,0 +1,18 @@
+t2cstr: Compute the unused hint mask bits without shifting a negative value
+
+~0 is the int -1 and shifting a negative value left is undefined behavior
+before C++20. Shifting ~0u gives the same mask, as the shift is at most 7
+
+diff --git a/c/shared/t2cstr.cpp b/c/shared/t2cstr.cpp
+index b66c4f89..3b3d1c53 100644
+--- a/c/shared/t2cstr.cpp
++++ b/c/shared/t2cstr.cpp
+@@ -661,7 +661,7 @@ static int addStems(t2cCtx h, int vert) {
+ 
+     /* Compute mask length and unused bit mask */
+     h->mask.length = (short)((h->stems.cnt + 7) / 8);
+-    h->mask.unused = ~(~0 << (h->mask.length * 8 - h->stems.cnt));
++    h->mask.unused = ~(~0u << (h->mask.length * 8 - h->stems.cnt));
+ 
+     return 0;
+ }
