@@ -918,17 +918,16 @@ void PdfImage::loadFromTiffHandle(void* handle, const PdfImageLoadParams& params
         }
     }
 
+    // NOTE: The buffer grows with the rows actually read, as compression
+    // and shared strips leave the declared size unbounded by the input size
     size_t scanlineSize = TIFFScanlineSize(hInTiffHandle);
-    size_t bufferSize = scanlineSize * height;
-    buffer.resize(bufferSize);
+    buffer.clear();
     for (row = 0; row < height; row++)
     {
-        if (TIFFReadScanline(hInTiffHandle,
-            &buffer[row * scanlineSize],
-            row) == (-1))
-        {
+        size_t offset = buffer.size();
+        buffer.resize(offset + scanlineSize);
+        if (TIFFReadScanline(hInTiffHandle, &buffer[offset], row) == (-1))
             PODOFO_RAISE_ERROR(PdfErrorCode::UnsupportedImageFormat);
-        }
     }
 }
 
