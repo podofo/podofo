@@ -7,7 +7,7 @@
 #include <regex>
 #include <list>
 
-#include <utf8cpp/utf8.h>
+#include <podofo/private/utfcpp_extensions.h>
 
 #include "PdfDocument.h"
 #include "PdfTextState.h"
@@ -755,7 +755,7 @@ StatefulString StatefulString::GetTrimmedBegin() const
     auto prev = it;
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (!utls::IsWhiteSpace(cp))
             break;
 
@@ -803,7 +803,7 @@ bool StatefulString::BeginsWithWhiteSpace() const
     auto end = str.end();
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         if (utls::IsWhiteSpace(cp))
             return true;
     }
@@ -819,7 +819,7 @@ bool StatefulString::EndsWithWhiteSpace() const
     auto end = str.end();
     while (it != end)
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         isPrevWhiteSpace = utls::IsWhiteSpace(cp);
     }
 
@@ -1197,7 +1197,7 @@ void splitStringBySpaces(vector<StatefulString>& separatedStrings, const Statefu
     auto end = str.String.end();
     do
     {
-        char32_t cp = utf8::next(it, end);
+        char32_t cp = utls::NextCodePoint(it, end);
         bool isCurrentWhiteSpace = utls::IsWhiteSpace(cp);
         if (separatedStr.length() != 0 && isCurrentWhiteSpace != isPreviousWhiteSpace)
         {

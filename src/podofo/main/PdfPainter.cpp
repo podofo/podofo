@@ -7,7 +7,7 @@
 
 #include <podofo/private/PdfDrawingOperations.h>
 
-#include <utf8cpp/utf8.h>
+#include <podofo/private/utfcpp_extensions.h>
 
 #include "PdfExtGState.h"
 #include "PdfFont.h"
@@ -1026,7 +1026,7 @@ string PdfPainter::expandTabs(const string_view& str) const
     auto end = str.end();
     while (it != end)
     {
-        char32_t ch = (char32_t)utf8::next(it, end);
+        char32_t ch = utls::NextCodePoint(it, end);
         if (ch == U'\t')
             tabCount++;
     }
@@ -1477,7 +1477,7 @@ string expandTabs(const string_view& str, unsigned tabWidth, unsigned tabCount)
     ret.reserve(str.length() + tabCount * ((size_t)tabWidth - 1));
     while (it != end)
     {
-        char32_t ch = (char32_t)utf8::next(it, end);
+        char32_t ch = utls::NextCodePoint(it, end);
         if (ch == U'\t')
             ret.append(tabWidth, ' ');
 

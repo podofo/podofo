@@ -5,7 +5,7 @@
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include "PdfFont.h"
 
-#include <utf8cpp/utf8.h>
+#include <podofo/private/utfcpp_extensions.h>
 
 #include <podofo/private/PdfEncodingPrivate.h>
 #include <podofo/private/PdfCIDToGIDMap.h>
@@ -784,7 +784,7 @@ bool PdfFont::tryConvertToGIDs(const std::string_view& utf8Str, PdfGlyphAccess a
         auto& toUnicode = m_Encoding->GetToUnicodeMapSafe();
         while (it != end)
         {
-            char32_t cp = utf8::next(it, end);
+            char32_t cp = utls::NextCodePoint(it, end);
             PdfCharCode codeUnit;
             unsigned cid;
             unsigned gid;
@@ -822,7 +822,7 @@ bool PdfFont::tryConvertToGIDs(const std::string_view& utf8Str, PdfGlyphAccess a
         auto end = utf8Str.end();
         while (it != end)
         {
-            char32_t cp = utf8::next(it, end);
+            char32_t cp = utls::NextCodePoint(it, end);
             unsigned gid;
             if (!m_Metrics->TryGetGID(cp, gid))
             {

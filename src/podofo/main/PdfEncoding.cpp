@@ -5,7 +5,7 @@
 #include "PdfEncoding.h"
 
 #include <atomic>
-#include <utf8cpp/utf8.h>
+#include <podofo/private/utfcpp_extensions.h>
 
 #include <podofo/private/PdfEncodingPrivate.h>
 
@@ -148,7 +148,7 @@ bool PdfEncoding::TryConvertToEncoded(const string_view& str, charbuff& encoded)
         vector<char32_t> cps;   // Code points
         while (it != end)
         {
-            char32_t cp = utf8::next(it, end);
+            char32_t cp = utls::NextCodePoint(it, end);
             unsigned gid;
             if (!metrics.TryGetGID(cp, gid))
                 return false;
