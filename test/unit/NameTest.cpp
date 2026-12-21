@@ -175,3 +175,8 @@ TEST_CASE("TestNameFromCharBuffer")
     PdfName name(buffer);
     REQUIRE(name.GetString() == "Name");
 }
+
+TEST_CASE("TestNameInvalidUtf8")
+{
+    ASSERT_THROW_WITH_ERROR_CODE(PdfName(string_view("a\xA3")), PdfErrorCode::InvalidName);
+}
