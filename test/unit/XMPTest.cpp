@@ -36,6 +36,49 @@ TEST_CASE("TestAdditionalXMPMetatadata")
     REQUIRE(*metadata.GetMetadata(PdfAdditionalMetadata::PdfAIdCorr) == "2:2011");
 }
 
+TEST_CASE("TestXMPMetadata")
+{
+    // dc:title and dc:description are language alternatives, dc:creator is
+    // an ordered list, the other properties are simple text
+    string_view xmp = R"(<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:xmp="http://ns.adobe.com/xap/1.0/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Title</rdf:li></rdf:Alt></dc:title><dc:creator><rdf:Seq><rdf:li>Author</rdf:li></rdf:Seq></dc:creator><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Subject</rdf:li></rdf:Alt></dc:description><pdf:Keywords>Keywords</pdf:Keywords><xmp:CreatorTool>Creator</xmp:CreatorTool><pdf:Producer>Producer</pdf:Producer><xmp:CreateDate>2024-01-02T03:04:05Z</xmp:CreateDate><xmp:ModifyDate>2025-06-07T08:09:10Z</xmp:ModifyDate></rdf:Description></rdf:RDF></x:xmpmeta>)";
+    auto packet = PdfXMPPacket::Create(xmp);
+    auto metadata = packet->GetMetadata();
+    REQUIRE(*metadata.Title == "Title");
+    REQUIRE(*metadata.Author == "Author");
+    REQUIRE(*metadata.Subject == "Subject");
+    REQUIRE(*metadata.Keywords == "Keywords");
+    REQUIRE(*metadata.Creator == "Creator");
+    REQUIRE(*metadata.Producer == "Producer");
+    REQUIRE(metadata.CreationDate->ToStringW3C() == "2024-01-02T03:04:05Z");
+    REQUIRE(metadata.ModDate->ToStringW3C() == "2025-06-07T08:09:10Z");
+}
+
+TEST_CASE("TestXMPMetadataRoundTrip")
+{
+    PdfMetadataStore metadata;
+    metadata.Title = PdfString("Title");
+    metadata.Author = PdfString("Author");
+    metadata.Subject = PdfString("Subject");
+    metadata.Keywords = PdfString("Keywords");
+    metadata.Creator = PdfString("Creator");
+    metadata.Producer = PdfString("Producer");
+    metadata.CreationDate = PdfDate::ParseW3C("2024-01-02T03:04:05Z");
+    metadata.ModDate = PdfDate::ParseW3C("2025-06-07T08:09:10Z");
+
+    PdfXMPPacket packet;
+    packet.SetMetadata(metadata);
+    auto reparsed = PdfXMPPacket::Create(packet.ToString());
+    auto roundTrip = reparsed->GetMetadata();
+    REQUIRE(*roundTrip.Title == "Title");
+    REQUIRE(*roundTrip.Author == "Author");
+    REQUIRE(*roundTrip.Subject == "Subject");
+    REQUIRE(*roundTrip.Keywords == "Keywords");
+    REQUIRE(*roundTrip.Creator == "Creator");
+    REQUIRE(*roundTrip.Producer == "Producer");
+    REQUIRE(*roundTrip.CreationDate == *metadata.CreationDate);
+    REQUIRE(*roundTrip.ModDate == *metadata.ModDate);
+}
+
 TEST_CASE("TestNormalizeXMP")
 {
     TestNormalizeXMP("TestXMP1");
