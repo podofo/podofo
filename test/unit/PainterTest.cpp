@@ -901,3 +901,16 @@ TEST_CASE("TestPainterResetWithOpenStates")
     REQUIRE(painter.GetStateStack().Current->GraphicsState.LineWidth == 3);
     painter.FinishDrawing();
 }
+
+TEST_CASE("TestPainterPathArcToDegenerate")
+{
+    // Like HTML5 canvas arcTo(), draw a line to (x1, y1) when no arc is defined
+    PdfPainterPath path;
+    path.MoveTo(0, 0);
+    path.AddArcTo(0, 0, 10, 10, 5);
+    path.AddArcTo(10, 10, 10, 10, 5);
+    path.AddArcTo(20, 20, 30, 30, 5);
+    path.AddArcTo(40, 20, 50, 10, 0);
+    REQUIRE(path.GetContent() == "0 0 m\n0 0 l\n10 10 l\n20 20 l\n40 20 l\n");
+    REQUIRE(path.GetCurrentPoint() == Vector2(40, 20));
+}

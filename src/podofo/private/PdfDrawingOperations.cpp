@@ -31,6 +31,16 @@ void PoDoFo::WriteArcTo(PdfStringStream& stream, double x0, double y0, double x1
     double x1_2 = x2 - x1;
     double y1_2 = y2 - y1;
 
+    // Like HTML5 canvas, draw a line to (x1, y1) when coincident
+    // or collinear points or a zero radius define no arc
+    if (radius == 0 || x1_0 * y1_2 - y1_0 * x1_2 == 0)
+    {
+        PoDoFo::WriteOperator_l(stream, x1, y1);
+        currP.X = x1;
+        currP.Y = y1;
+        return;
+    }
+
     // Compute the tangent points
     double norm1 = std::sqrt(x1_0 * x1_0 + y1_0 * y1_0);
     double norm2 = std::sqrt(x1_2 * x1_2 + y1_2 * y1_2);
