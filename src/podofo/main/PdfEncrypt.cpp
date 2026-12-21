@@ -1904,6 +1904,12 @@ PdfEncryptAESV3::PdfEncryptAESV3(const string_view& userPassword, const string_v
         PdfAESV3Revision revision, PdfPermissions protection)
     : m_ueValue{ }, m_oeValue{ }, m_permsValue{ }
 {
+    // Reject passwords that SASLprep can't prepare now rather than when saving
+    unsigned char prepd[127];
+    unsigned prepdLen;
+    preprocessPassword(userPassword, prepd, prepdLen);
+    preprocessPassword(ownerPassword, prepd, prepdLen);
+
     InitFromScratch(userPassword, ownerPassword, revision == PdfAESV3Revision::R6 ? PdfEncryptionAlgorithm::AESV3R6 : PdfEncryptionAlgorithm::AESV3R5,
         PdfKeyLength::L256, (unsigned char)revision, DefaultPermsMask | protection, true);
 }
