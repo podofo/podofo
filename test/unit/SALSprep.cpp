@@ -69,3 +69,10 @@ TEST_CASE("TestSALSprep")
     INFO("Should not handle unassigned code points");
     REQUIRE(!sprep::TrySASLprep("a\u0487", prepd));
 }
+
+TEST_CASE("TestSALSprepInvalidUtf8")
+{
+    string prepd;
+    REQUIRE(!sprep::TrySASLprep("a\xC3", prepd));
+    REQUIRE(!sprep::TrySASLprep("a\xFF" "b", prepd));
+}
