@@ -356,6 +356,15 @@ PdfTokenizer::PdfLiteralDataType PdfTokenizer::DetermineDataType(InputStreamDevi
                 int64_t num1;
                 if (!utls::TryParse(token, num1))
                 {
+                    // An integer out of the int64_t range, as written for
+                    // large reals, can't be an object number either
+                    double val;
+                    if (utls::TryParse(token, val))
+                    {
+                        new(&variant.m_Real)PdfVariant::PrimitiveMember(val);
+                        return PdfLiteralDataType::Real;
+                    }
+
                     // Don't consume the token
                     this->EnqueueToken(token, tokenType);
                     if (flags.ThrowOnError)
