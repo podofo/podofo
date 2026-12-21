@@ -949,19 +949,17 @@ void PdfParser::ReadObjectsInternal(InputStreamDevice& device)
                         }
                         catch (PdfError& e)
                         {
+                            uint32_t objNum = obj != nullptr ? obj->GetIndirectReference().ObjectNumber() : i;
+                            uint16_t genNum = obj != nullptr ? obj->GetIndirectReference().GenerationNumber() : (uint16_t)entry.Generation;
                             if (m_StrictParsing)
                             {
                                 PODOFO_PUSH_FRAME_INFO(e, "Error while loading object {} {} R, Offset={}, Index={}",
-                                    obj->GetIndirectReference().ObjectNumber(),
-                                    obj->GetIndirectReference().GenerationNumber(),
-                                    entry.Offset, i);
+                                    objNum, genNum, entry.Offset, i);
                                 throw;
                             }
 
                             PoDoFo::LogMessage(PdfLogSeverity::Warning, "Error while loading object {} {} R, Offset={}, Index={}",
-                                obj->GetIndirectReference().ObjectNumber(),
-                                obj->GetIndirectReference().GenerationNumber(),
-                                entry.Offset, i);
+                                objNum, genNum, entry.Offset, i);
                             m_Objects->AddUnavailableObject(i);
                         }
                     }
