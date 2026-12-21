@@ -8,6 +8,7 @@
 
 #include <podofo/auxiliary/InputStream.h>
 #include <podofo/auxiliary/OutputStream.h>
+#include <podofo/auxiliary/StreamDevice.h>
 
 #include <podofo/private/istringviewstream.h>
 
@@ -1097,23 +1098,8 @@ bool utls::TryGetHexValue(char ch, unsigned char& value)
 
 size_t utls::FileSize(const string_view& filename)
 {
-    streampos fbegin;
-
-    auto stream = utls::open_ifstream(filename, ios_base::in | ios_base::binary);
-    if (stream.fail())
-        goto Error;
-
-    fbegin = stream.tellg();   // The file pointer is currently at the beginning
-    if (stream.fail())
-        goto Error;
-
-    stream.seekg(0, ios::end);      // Place the file pointer at the end of file
-    if (stream.fail())
-        goto Error;
-
-    return (size_t)(streamoff)(stream.tellg() - fbegin);
-Error:
-    PODOFO_RAISE_ERROR_INFO(PdfErrorCode::IOError, "Failed to read file size");
+    FileStreamDevice device(filename);
+    return device.GetLength();
 }
 
 void utls::CopyTo(ostream& dst, istream& src)
@@ -1132,8 +1118,9 @@ void utls::CopyTo(ostream& dst, istream& src)
 
 void utls::ReadTo(charbuff& str, const string_view& filepath, size_t maxReadSize)
 {
-    ifstream istream = utls::open_ifstream(filepath, ios_base::binary);
-    ReadTo(str, istream, maxReadSize);
+    FileStreamDevice device(filepath);
+    str.resize(std::min(device.GetLength(), maxReadSize));
+    device.Read(str.data(), str.size());
 }
 
 void utls::ReadTo(charbuff& str, istream& stream, size_t maxReadSize)
@@ -1152,8 +1139,9 @@ void utls::ReadTo(charbuff& str, istream& stream, size_t maxReadSize)
 
 void utls::WriteTo(const string_view& filepath, const bufferview& view)
 {
-    ofstream ostream = utls::open_ofstream(string(filepath), ios_base::binary);
-    WriteTo(ostream, view);
+    FileStreamDevice device(filepath, FileMode::Create, DeviceAccess::Write);
+    device.Write(view.data(), view.size());
+    device.Flush();
 }
 
 void utls::WriteTo(ostream& stream, const bufferview& view)
@@ -1224,13 +1212,16 @@ bool utls::ReadChar(istream& stream, char& ch)
 
 FILE* utls::fopen(const string_view& filename, const string_view& mode)
 {
+    // NOTE: The 'N' (Windows) and 'e' (POSIX) modes avoid leaking the
+    // descriptor to child processes. libc versions lacking 'e' ignore it
 #ifdef _WIN32
     auto filename16 = utf8::utf8to16((string)filename);
     auto mode16 = utf8::utf8to16((string)mode);
+    mode16.push_back(u'N');
     return _wfopen((wchar_t*)filename16.c_str(), (wchar_t*)mode16.c_str());
 #else
     // NOTE: The views may not be NUL terminated
-    return std::fopen(string(filename).c_str(), string(mode).c_str());
+    return std::fopen(string(filename).c_str(), (string(mode) + 'e').c_str());
 #endif
 }
 
@@ -1241,8 +1232,10 @@ int utls::openFd(const string_view& filepath, int flags)
     int fd;
     // NOTE: _SH_DENYNO matches the default sharing of _wfopen. The
     // permissions are required by _O_CREAT and ignored otherwise:
-    // passing _S_IREAD alone would create a read only file
-    if (_wsopen_s(&fd, (wchar_t*)filepath16.c_str(), flags | _O_BINARY,
+    // passing _S_IREAD alone would create a read only file.
+    // _O_NOINHERIT avoids leaking the handle to child processes
+    // spawned concurrently, which would keep the file locked
+    if (_wsopen_s(&fd, (wchar_t*)filepath16.c_str(), flags | _O_BINARY | _O_NOINHERIT,
         _SH_DENYNO, _S_IREAD | _S_IWRITE) != 0)
     {
         return -1;
@@ -1252,37 +1245,7 @@ int utls::openFd(const string_view& filepath, int flags)
 #else
     // NOTE: open() requires a null terminated path. The permissions
     // are narrowed by the process umask, as fopen() does
-    return ::open(string(filepath).c_str(), flags, 0666);
-#endif
-}
-
-ifstream utls::open_ifstream(const string_view& filename, ios_base::openmode mode)
-{
-#ifdef _WIN32
-    auto filename16 = utf8::utf8to16((string)filename);
-    return ifstream((wchar_t*)filename16.c_str(), mode);
-#else
-    return ifstream((string)filename, mode);
-#endif
-}
-
-ofstream utls::open_ofstream(const string_view& filename, ios_base::openmode mode)
-{
-#ifdef _WIN32
-    auto filename16 = utf8::utf8to16((string)filename);
-    return ofstream((wchar_t*)filename16.c_str(), mode);
-#else
-    return ofstream((string)filename, mode);
-#endif
-}
-
-fstream utls::open_fstream(const string_view& filename, ios_base::openmode mode)
-{
-#ifdef _WIN32
-    auto filename16 = utf8::utf8to16((string)filename);
-    return fstream((wchar_t*)filename16.c_str(), mode);
-#else
-    return fstream((string)filename, mode);
+    return ::open(string(filepath).c_str(), flags | O_CLOEXEC, 0666);
 #endif
 }
 

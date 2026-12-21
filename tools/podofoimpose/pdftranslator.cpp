@@ -5,6 +5,7 @@
 
 #include <podofo/private/PdfDeclarationsPrivate.h>
 #include <podofo/private/PdfParser.h>
+#include <podofo/private/istringviewstream.h>
 
 #include "pdftranslator.h"
 #include "planreader_legacy.h"
@@ -42,9 +43,10 @@ void PdfTranslator::SetInputOutput(const string_view& input, const string_view& 
     }
     else
     {
-        ifstream in = utls::open_ifstream(input, ifstream::in);
-        if (!in.good())
-            throw runtime_error("SetInputOutput() failed to open input file");
+        // NOTE: ReadTo() reads through FileStreamDevice and throws if the file can't be read
+        charbuff buffer;
+        utls::ReadTo(buffer, input);
+        cmn::istringviewstream in(buffer.data(), buffer.size());
 
         string filename;
         while (true)
@@ -57,13 +59,16 @@ void PdfTranslator::SetInputOutput(const string_view& input, const string_view& 
                 throw runtime_error("failed reading line from input file");
             }
 
+            // The file is read in binary mode, so CRLF line endings must be trimmed
+            if (!filename.empty() && filename.back() == '\r')
+                filename.pop_back();
+
             if (utls::IsStringEmptyOrWhiteSpace(filename))
                 continue;
 
             if (filename.size() > 4) // at least ".pdf" because just test if ts is empty doesn't work.
                 sources.push_back(filename);
         }
-        in.close();
     }
 
     if (sources.empty())
