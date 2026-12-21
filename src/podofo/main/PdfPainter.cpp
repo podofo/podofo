@@ -847,18 +847,32 @@ void PdfPainter::SetStrokingPattern(const PdfPattern& pattern, const PdfColorRaw
 {
     checkStream();
     if (color == nullptr)
+    {
         PoDoFo::WriteOperator_SCN(m_stream, tryAddResource(pattern.GetObject(), PdfResourceType::Pattern));
+    }
     else
+    {
+        if (colorSpace == nullptr)
+            PODOFO_RAISE_ERROR(PdfErrorCode::InvalidHandle);
+
         PoDoFo::WriteOperator_SCN(m_stream, cspan<double>(color->data(), colorSpace->GetColorComponentCount()), tryAddResource(pattern.GetObject(), PdfResourceType::Pattern));
+    }
 }
 
 void PdfPainter::SetNonStrokingPattern(const PdfPattern& pattern, const PdfColorRaw* color, const PdfColorSpaceFilter* colorSpace)
 {
     checkStream();
     if (color == nullptr)
+    {
         PoDoFo::WriteOperator_scn(m_stream, tryAddResource(pattern.GetObject(), PdfResourceType::Pattern));
+    }
     else
+    {
+        if (colorSpace == nullptr)
+            PODOFO_RAISE_ERROR(PdfErrorCode::InvalidHandle);
+
         PoDoFo::WriteOperator_scn(m_stream, cspan<double>(color->data(), colorSpace->GetColorComponentCount()), tryAddResource(pattern.GetObject(), PdfResourceType::Pattern));
+    }
 }
 
 void PdfPainter::SetShadingDictionary(const PdfShadingDictionary& shading)
