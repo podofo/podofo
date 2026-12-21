@@ -901,3 +901,21 @@ TEST_CASE("TestPainterResetWithOpenStates")
     REQUIRE(painter.GetStateStack().Current->GraphicsState.LineWidth == 3);
     painter.FinishDrawing();
 }
+
+TEST_CASE("TestMarkedContentOnly")
+{
+    PdfMemDocument doc;
+    auto& page = doc.GetPages().CreatePage(PdfPageSize::A4);
+    PdfPainter painter;
+    painter.SetCanvas(page);
+    painter.BeginMarkedContent("Tag");
+    painter.EndMarkedContent();
+    painter.FinishDrawing();
+
+    PdfContentStreamReader reader(page);
+    PdfContent content;
+    vector<PdfOperator> operators;
+    while (reader.TryReadNext(content))
+        operators.push_back(content.GetOperator());
+    REQUIRE(operators == vector<PdfOperator>{ PdfOperator::q, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::Q });
+}

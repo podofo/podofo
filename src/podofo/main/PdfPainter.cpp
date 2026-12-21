@@ -629,12 +629,14 @@ void PdfPainter::SetExtGState(const PdfExtGState& extGState)
 // TODO: Validate when marked content can be put
 void PdfPainter::BeginMarkedContent(const string_view& tag)
 {
+    checkStream();
     checkStatus(StatusDefault);
     PoDoFo::WriteOperator_BMC(m_stream, tag);
 }
 
 void PdfPainter::EndMarkedContent()
 {
+    checkStream();
     checkStatus(StatusDefault);
     PoDoFo::WriteOperator_EMC(m_stream);
 }
