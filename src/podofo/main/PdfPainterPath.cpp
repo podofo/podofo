@@ -56,8 +56,9 @@ void PdfPainterPath::AddArcTo(double x1, double y1, double x2, double y2, double
 void PdfPainterPath::AddArc(double x, double y, double radius,
     double angle1, double angle2, bool clockwise)
 {
+    bool startSubpath = m_FirstPoint == nullptr;
     open(x, y);
-    PoDoFo::WriteArc(m_stream, x, y, radius, angle1, angle2, clockwise, m_CurrentPoint);
+    PoDoFo::WriteArc(m_stream, x, y, radius, angle1, angle2, clockwise, startSubpath, m_CurrentPoint);
 }
 
 void PdfPainterPath::AddCircle(double x, double y, double radius)
