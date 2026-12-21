@@ -660,9 +660,10 @@ void getArcBezierControlPoints(double xc, double yc, double x0, double y0, doubl
     double ay = y0 - yc;
     double bx = x3 - xc;
     double by = y3 - yc;
-    double q1 = ax * ax + ay * ay;
-    double q2 = q1 + ax * bx + ay * by;
-    double k2 = (4 / 3.) * (sqrt(2 * q1 * q2) - q2) / (ax * by - ay * bx);
+    // 4/3 * tan(angle / 4) for the signed angle between the radii, also
+    // defined when the end points coincide
+    double angle = std::atan2(ax * by - ay * bx, ax * bx + ay * by);
+    double k2 = (4 / 3.) * std::tan(angle / 4);
 
     x1 = xc + ax - k2 * ay;
     y1 = yc + ay + k2 * ax;
