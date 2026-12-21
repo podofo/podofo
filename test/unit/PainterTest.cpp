@@ -901,3 +901,28 @@ TEST_CASE("TestPainterResetWithOpenStates")
     REQUIRE(painter.GetStateStack().Current->GraphicsState.LineWidth == 3);
     painter.FinishDrawing();
 }
+
+TEST_CASE("TestMarkedContentTagIsEscaped")
+{
+    PdfMemDocument doc;
+    auto& page = doc.GetPages().CreatePage(PdfPageSize::A4);
+    PdfPainter painter;
+    painter.SetCanvas(page);
+    painter.DrawLine(0, 0, 10, 10);
+    painter.BeginMarkedContent("a%b (c)/d");
+    painter.EndMarkedContent();
+    painter.FinishDrawing();
+
+    PdfContentStreamReader reader(page);
+    PdfContent content;
+    vector<PdfOperator> operators;
+    while (reader.TryReadNext(content))
+    {
+        REQUIRE(!content.HasWarnings());
+        operators.push_back(content.GetOperator());
+        if (content.GetOperator() == PdfOperator::BMC)
+            REQUIRE(content.GetStack()[0].GetName() == "a%b (c)/d");
+    }
+    REQUIRE(operators == vector<PdfOperator>{ PdfOperator::q, PdfOperator::m, PdfOperator::l,
+        PdfOperator::S, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::Q });
+}
