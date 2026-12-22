@@ -1188,7 +1188,10 @@ void PdfParser::updateDocumentVersion()
             if (versionObj.IsName())
             {
                 auto version = PoDoFo::GetPdfVersion(versionObj.GetName().GetString());
-                if (version != PdfVersion::Unknown)
+                // ISO 32000-2:2020 7.7.2: "The version of the PDF specification to which
+                // the document conforms (for example, 1.4) if later than the version
+                // specified in the file's header"
+                if (version != PdfVersion::Unknown && version > m_PdfVersion)
                 {
                     PoDoFo::LogMessage(PdfLogSeverity::Information,
                         "Updating version from {} to {}",

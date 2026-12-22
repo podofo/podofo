@@ -3368,6 +3368,31 @@ TEST_CASE("TestElementAccessorsAfterUnload")
     REQUIRE(page.GetDictionary().HasKey("Type"));
 }
 
+TEST_CASE("TestCatalogVersionNotLowering")
+{
+    // ISO 32000-2:2020 7.7.2: The catalog /Version applies only if later than the header
+    string_view pdf = R"(%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Version /1.4 >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [] /Count 0 >>
+endobj
+3 0 obj
+<< /Type /XRef /Size 4 /W [1 2 2] /Root 1 0 R /Filter /ASCIIHexDecode /Length 40 >>
+stream
+000000FFFF0100090000010048000001007C0000
+endstream
+endobj
+startxref
+124
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    REQUIRE(doc.GetMetadata().GetPdfVersion() == PdfVersion::V1_7);
+}
+
 string generateXRefEntries(size_t count)
 {
     string strXRefEntries;
