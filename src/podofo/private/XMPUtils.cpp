@@ -185,7 +185,7 @@ void PoDoFo::GetXMPMetadata(xmlNodePtr description, PdfMetadataStore& metadata)
     }
 }
 
-void PoDoFo::SetXMPMetadata(xmlDocPtr doc, xmlNodePtr description, const PdfMetadataStore& metadata)
+void PoDoFo::SetXMPMetadata(xmlDocPtr doc, xmlNodePtr description, const PdfMetadataStore& metadata, bool writeModDate)
 {
     removeXMPProperty(description, XMPMetadataKind::PDFVersion);
     removeXMPProperty(description, XMPMetadataKind::Title);
@@ -220,7 +220,7 @@ void PoDoFo::SetXMPMetadata(xmlDocPtr doc, xmlNodePtr description, const PdfMeta
         addXMPProperty(doc, description, XMPMetadataKind::Producer, metadata.Producer->GetString());
     if (metadata.CreationDate.has_value())
         addXMPProperty(doc, description, XMPMetadataKind::CreationDate, metadata.CreationDate->ToStringW3C().GetString());
-    if (metadata.ModDate.has_value())
+    if (writeModDate && metadata.ModDate.has_value())
         addXMPProperty(doc, description, XMPMetadataKind::ModDate, metadata.ModDate->ToStringW3C().GetString());
 
     // NOTE: Ignore setting PDFVersion (which is better set by

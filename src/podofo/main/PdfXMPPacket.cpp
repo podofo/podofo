@@ -127,7 +127,12 @@ void PdfXMPPacket::GetMetadata(PdfMetadataStore& metadata) const
 
 void PdfXMPPacket::SetMetadata(const PdfMetadataStore& metadata)
 {
-    PoDoFo::SetXMPMetadata(m_Doc, GetOrCreateDescription(), metadata);
+    PoDoFo::SetXMPMetadata(m_Doc, GetOrCreateDescription(), metadata, true);
+}
+
+void PdfXMPPacket::SetMetadata(const PdfMetadataStore& metadata, bool writeModDate)
+{
+    PoDoFo::SetXMPMetadata(m_Doc, GetOrCreateDescription(), metadata, writeModDate);
 }
 
 void PdfXMPPacket::PruneAndValidate(PdfALevel level, const function<void(const PdfXMPProperty& prop)>& reportWarnings)

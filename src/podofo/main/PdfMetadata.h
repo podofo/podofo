@@ -11,6 +11,9 @@ namespace PoDoFo
 {
     class PdfDocument;
 
+    /// Document metadata, stored in /Info and in the XMP packet
+    /// @remarks On PDF/A-4 documents the setters, except SetModifyDate(),
+    /// write only the XMP packet, as /Info can contain at most /ModDate
     class PODOFO_API PdfMetadata final
     {
         friend class PdfDocument;
@@ -84,6 +87,9 @@ namespace PoDoFo
 
         /// Set the document modification date
         /// @param date the modification date
+        /// @remarks The date goes to /Info, except on a PDF/A-4 document without a catalog
+        /// /PieceInfo, where it goes to "xmp:ModifyDate" instead. "xmp:ModifyDate" is also
+        /// written if already present in the XMP packet, or if the document is PDF/A-1
         void SetModifyDate(nullable<PdfDate> date);
 
         /// Get modification date of document
@@ -92,6 +98,7 @@ namespace PoDoFo
 
         /// Set the trapping state of the document.
         /// @param trapped trapped
+        /// @remarks Not stored on PDF/A-4 documents, as /Trapped is deprecated in PDF 2.0
         void SetTrapped(nullable<bool> trapped);
 
         /// Get the trapping state of the document
@@ -141,12 +148,16 @@ namespace PoDoFo
         void setKeywords(nullable<const PdfString&> keywords);
         void ensureInitialized();
         void syncXMPMetadata(bool resetXMPPacket);
+        void setPacketMetadata();
+        void shallWriteModDate(bool& writeXMPModDate, bool& writeInfoModDate) const;
+        bool shallWriteInfo() const;
         void invalidate();
 
     private:
         PdfDocument* m_doc;
         std::unique_ptr<PdfMetadataStore> m_metadata;
         bool m_xmpSynced;
+        bool m_xmpHasModDate;
         std::unique_ptr<PdfXMPPacket> m_packet;
     };
 }

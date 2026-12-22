@@ -13,7 +13,7 @@ using namespace std;
 using namespace PoDoFo;
 
 PdfMetadata::PdfMetadata(PdfDocument& doc)
-    : m_doc(&doc), m_xmpSynced(false)
+    : m_doc(&doc), m_xmpSynced(false), m_xmpHasModDate(false)
 {
 }
 
@@ -23,7 +23,8 @@ void PdfMetadata::SetTitle(nullable<const PdfString&> title)
     if (m_metadata->Title == title)
         return;
 
-    m_doc->GetOrCreateInfo().SetTitle(title);
+    if (shallWriteInfo())
+        m_doc->GetOrCreateInfo().SetTitle(title);
     if (title == nullptr)
         m_metadata->Title = nullptr;
     else
@@ -44,7 +45,8 @@ void PdfMetadata::SetAuthor(nullable<const PdfString&> author)
     if (m_metadata->Author == author)
         return;
 
-    m_doc->GetOrCreateInfo().SetAuthor(author);
+    if (shallWriteInfo())
+        m_doc->GetOrCreateInfo().SetAuthor(author);
     if (author == nullptr)
         m_metadata->Author = nullptr;
     else
@@ -65,7 +67,8 @@ void PdfMetadata::SetSubject(nullable<const PdfString&> subject)
     if (m_metadata->Subject == subject)
         return;
 
-    m_doc->GetOrCreateInfo().SetSubject(subject);
+    if (shallWriteInfo())
+        m_doc->GetOrCreateInfo().SetSubject(subject);
     if (subject == nullptr)
         m_metadata->Subject = nullptr;
     else
@@ -100,7 +103,8 @@ void PdfMetadata::setKeywords(nullable<const PdfString&> keywords)
     if (m_metadata->Keywords == keywords)
         return;
 
-    m_doc->GetOrCreateInfo().SetKeywords(keywords);
+    if (shallWriteInfo())
+        m_doc->GetOrCreateInfo().SetKeywords(keywords);
     if (keywords == nullptr)
         m_metadata->Keywords = nullptr;
     else
@@ -124,7 +128,8 @@ void PdfMetadata::SetCreator(nullable<const PdfString&> creator)
     if (m_metadata->Creator == creator)
         return;
 
-    m_doc->GetOrCreateInfo().SetCreator(creator);
+    if (shallWriteInfo())
+        m_doc->GetOrCreateInfo().SetCreator(creator);
     if (creator == nullptr)
         m_metadata->Creator = nullptr;
     else
@@ -145,7 +150,8 @@ void PdfMetadata::SetProducer(nullable<const PdfString&> producer)
     if (m_metadata->Producer == producer)
         return;
 
-    m_doc->GetOrCreateInfo().SetProducer(producer);
+    if (shallWriteInfo())
+        m_doc->GetOrCreateInfo().SetProducer(producer);
     if (producer == nullptr)
         m_metadata->Producer = nullptr;
     else
@@ -166,7 +172,8 @@ void PdfMetadata::SetCreationDate(nullable<PdfDate> date)
     if (m_metadata->CreationDate == date)
         return;
 
-    m_doc->GetOrCreateInfo().SetCreationDate(date);
+    if (shallWriteInfo())
+        m_doc->GetOrCreateInfo().SetCreationDate(date);
     m_metadata->CreationDate = date;
     m_xmpSynced = false;
 }
@@ -183,9 +190,15 @@ void PdfMetadata::SetModifyDate(nullable<PdfDate> date)
     if (m_metadata->ModDate == date)
         return;
 
-    m_doc->GetOrCreateInfo().SetModDate(date);
+    bool writeInfoModDate;
+    bool writeXMPModDate;
+    shallWriteModDate(writeXMPModDate, writeInfoModDate);
+    if (writeInfoModDate)
+        m_doc->GetOrCreateInfo().SetModDate(date);
+
     m_metadata->ModDate = date;
-    m_xmpSynced = false;
+    if (writeXMPModDate)
+        m_xmpSynced = false;
 }
 
 nullable<const PdfDate&> PdfMetadata::GetModifyDate() const
@@ -200,10 +213,13 @@ void PdfMetadata::SetTrapped(nullable<bool> trapped)
     if (m_metadata->Trapped == trapped)
         return;
 
-    if (trapped == nullptr)
-        m_doc->GetOrCreateInfo().SetTrapped(nullptr);
-    else
-        m_doc->GetOrCreateInfo().SetTrapped(*trapped ? PdfName("True") : PdfName("False"));
+    if (shallWriteInfo())
+    {
+        if (trapped == nullptr)
+            m_doc->GetOrCreateInfo().SetTrapped(nullptr);
+        else
+            m_doc->GetOrCreateInfo().SetTrapped(*trapped ? PdfName("True") : PdfName("False"));
+    }
 
     m_metadata->Trapped = trapped;
     m_xmpSynced = false;
@@ -318,7 +334,7 @@ unique_ptr<PdfXMPPacket> PdfMetadata::TakeXMPPacket()
     if (!m_xmpSynced)
     {
         // If the XMP packet is not synced, do it now
-        m_packet->SetMetadata(*m_metadata);
+        setPacketMetadata();
     }
 
     invalidate();
@@ -384,9 +400,11 @@ void PdfMetadata::ensureInitialized()
     }
     auto metadataValue = m_doc->GetCatalog().GetMetadataStreamValue();
     m_packet = PdfXMPPacket::Create(metadataValue);
+    m_xmpHasModDate = false;
     if (m_packet != nullptr)
     {
         auto xmpMetadata = m_packet->GetMetadata();
+        m_xmpHasModDate = xmpMetadata.ModDate != nullptr;
         if (m_metadata->Title == nullptr)
             m_metadata->Title = xmpMetadata.Title;
         if (m_metadata->Author == nullptr)
@@ -414,10 +432,38 @@ void PdfMetadata::ensureInitialized()
 void PdfMetadata::syncXMPMetadata(bool resetXMPPacket)
 {
     if (m_packet == nullptr || resetXMPPacket)
+    {
         m_packet.reset(new PdfXMPPacket());
+        m_xmpHasModDate = false;
+    }
 
-    m_packet->SetMetadata(*m_metadata);
+    setPacketMetadata();
     m_doc->GetCatalog().SetMetadataStreamValue(m_packet->ToString());
     m_xmpSynced = true;
 }
 
+void PdfMetadata::setPacketMetadata()
+{
+    bool writeXMPModDate;
+    bool writeInfoModDate;
+    shallWriteModDate(writeXMPModDate, writeInfoModDate);
+    m_packet->SetMetadata(*m_metadata, writeXMPModDate);
+    m_xmpHasModDate = writeXMPModDate && m_metadata->ModDate != nullptr;
+}
+
+void PdfMetadata::shallWriteModDate(bool& writeXMPModDate, bool& writeInfoModDate) const
+{
+    // ISO 19005-4:2020 6.1.3: PDF/A-4 allows /Info only if the catalog has /PieceInfo
+    writeInfoModDate = m_metadata->PdfaLevel < PdfALevel::L4
+        || m_doc->GetCatalog().GetDictionary().HasKey("PieceInfo");
+
+    // NOTE: PDF/A-1 requires /Info entries to have an equivalent XMP property
+    writeXMPModDate = m_xmpHasModDate || !writeInfoModDate
+        || m_metadata->PdfaLevel == PdfALevel::L1B || m_metadata->PdfaLevel == PdfALevel::L1A;
+}
+
+bool PdfMetadata::shallWriteInfo() const
+{
+    // ISO 19005-4:2020 6.1.3: /Info shall only contain a ModDate entry
+    return m_metadata->PdfaLevel < PdfALevel::L4;
+}

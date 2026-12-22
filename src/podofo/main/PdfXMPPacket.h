@@ -40,6 +40,8 @@ namespace PoDoFo
 
     class PODOFO_API PdfXMPPacket final
     {
+        friend class PdfMetadata;
+
     public:
         PdfXMPPacket();
         PdfXMPPacket(const PdfXMPPacket&) = delete;
@@ -67,6 +69,9 @@ namespace PoDoFo
 
     private:
         PdfXMPPacket(xmlDocPtr doc, xmlNodePtr xmpmeta);
+
+        // Called by PdfMetadata
+        void SetMetadata(const PdfMetadataStore& metadata, bool writeModDate);
 
     private:
         xmlDocPtr m_Doc;

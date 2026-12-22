@@ -82,6 +82,84 @@ TEST_CASE("TestXMPAttributeEntityNotExpanded")
     REQUIRE(*metadata.Producer == "&a;");
 }
 
+// A PDF/A-4 document with no /Info and no "xmp:ModifyDate"
+static string_view s_pdfa4Pdf = R"(%PDF-2.0
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Metadata 3 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [] /Count 0 >>
+endobj
+3 0 obj
+<< /Type /Metadata /Subtype /XML /Length 275 >>
+stream
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>4</pdfaid:part><pdfaid:rev>2020</pdfaid:rev></rdf:Description></rdf:RDF></x:xmpmeta>
+endstream
+endobj
+4 0 obj
+<< /Type /XRef /Size 5 /W [1 2 2] /Root 1 0 R /Filter /ASCIIHexDecode /Length 50 >>
+stream
+000000FFFF010009000001004A000001007E00000101E20000
+endstream
+endobj
+startxref
+482
+%%EOF)";
+
+TEST_CASE("TestPdfA4ModDateOnlyInInfo")
+{
+    // With a catalog /PieceInfo the date goes only to /Info, and the XMP stream is not rewritten
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(s_pdfa4Pdf);
+    REQUIRE(doc.GetMetadata().GetPdfALevel() == PdfALevel::L4);
+    doc.GetCatalog().GetDictionary().AddKey("PieceInfo"_n, PdfDictionary());
+
+    string buff(s_pdfa4Pdf);
+    StringStreamDevice device(buff);
+    doc.SaveUpdate(device);
+    REQUIRE(buff.find("/XML", s_pdfa4Pdf.size()) == string::npos);
+
+    doc.LoadFromBuffer(buff);
+    REQUIRE(doc.GetInfo() != nullptr);
+    REQUIRE(doc.GetInfo()->GetModDate() != nullptr);
+    REQUIRE(PdfXMPPacket::Create(doc.GetCatalog().GetMetadataStreamValue())->GetMetadata().ModDate == nullptr);
+}
+
+TEST_CASE("TestPdfA4ModDateInXMPWithoutPieceInfo")
+{
+    // ISO 19005-4:2020 6.1.3: /Info is not allowed without a catalog /PieceInfo,
+    // so the date goes to XMP
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(s_pdfa4Pdf);
+
+    string buff(s_pdfa4Pdf);
+    StringStreamDevice device(buff);
+    doc.SaveUpdate(device);
+
+    doc.LoadFromBuffer(buff);
+    REQUIRE(doc.GetInfo() == nullptr);
+    REQUIRE(PdfXMPPacket::Create(doc.GetCatalog().GetMetadataStreamValue())->GetMetadata().ModDate != nullptr);
+}
+
+TEST_CASE("TestPdfA4SettersSkipInfo")
+{
+    // ISO 19005-4:2020 6.1.3: /Info shall only contain a ModDate entry
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(s_pdfa4Pdf);
+    doc.GetCatalog().GetDictionary().AddKey("PieceInfo"_n, PdfDictionary());
+    doc.GetMetadata().SetTitle(PdfString("Test title"));
+
+    string buff(s_pdfa4Pdf);
+    StringStreamDevice device(buff);
+    doc.SaveUpdate(device);
+
+    doc.LoadFromBuffer(buff);
+    auto& infoDict = doc.GetInfo()->GetDictionary();
+    REQUIRE(infoDict.GetSize() == 1);
+    REQUIRE(infoDict.HasKey("ModDate"));
+    REQUIRE(*PdfXMPPacket::Create(doc.GetCatalog().GetMetadataStreamValue())->GetMetadata().Title == "Test title");
+}
+
 #if LIBXML_VERSION >= 21500
 
 TEST_CASE("TestPruneInvalid")

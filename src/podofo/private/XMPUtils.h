@@ -37,7 +37,8 @@ namespace PoDoFo
 
     /// @remarks the store is not cleared: the function sets only read properties
     void GetXMPMetadata(xmlNodePtr description, PdfMetadataStore& metadata);
-    void SetXMPMetadata(xmlDocPtr doc, xmlNodePtr description, const PdfMetadataStore& metadata);
+    /// @param writeModDate if false "xmp:ModifyDate" is removed and not written back
+    void SetXMPMetadata(xmlDocPtr doc, xmlNodePtr description, const PdfMetadataStore& metadata, bool writeModDate);
     void PruneAndValidate(xmlDocPtr doc, xmlNodePtr description, PdfALevel level,
         bool skipSetPdfAId, const std::function<void(std::string_view name, std::string_view ns,
             std::string_view prefix, XMPPropError error, xmlNodePtr node)>& reportWarnings);
