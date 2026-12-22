@@ -512,3 +512,14 @@ TEST_CASE("TestBuiltInEncodingConcurrentLookup")
 
     REQUIRE(failures.load() == 0);
 }
+
+TEST_CASE("TestBuiltInEncodingUndefinedCodes")
+{
+    // 0x81 is undefined in WinAnsiEncoding, 0x92 in StandardEncoding
+    CodePointSpan codePoints;
+    REQUIRE(!PdfEncodingMapFactory::GetWinAnsiEncodingInstance().TryGetCodePoints(PdfCharCode(0x81, 1), codePoints));
+    auto& standardEncoding = PdfEncodingMapFactory::GetStandardEncodingInstance();
+    REQUIRE(!standardEncoding.TryGetCodePoints(PdfCharCode(0x92, 1), codePoints));
+    PdfCharCode code;
+    REQUIRE(!standardEncoding.TryGetCharCode(U'\0', code));
+}

@@ -498,7 +498,14 @@ PdfBuiltInEncoding::PdfBuiltInEncoding(const PdfName& name, const char32_t* toUn
     : PdfEncodingMapSimple({ 1, 1, PdfCharCode(0), PdfCharCode(0xFF) }), m_Name(name)
 {
     for (unsigned i = 0; i < 256; i++)
+    {
+        // Skip the codes undefined in the encoding, which the table maps
+        // to U+0000, or U+0000 would be reverse mapped as well
+        if (toUnicodeTable[i] == U'\0')
+            continue;
+
         m_EncodingTable[toUnicodeTable[i]] = static_cast<unsigned char>(i);
+    }
 }
 
 // Create an unicode to GID map, filtering on available GIDs
@@ -542,7 +549,14 @@ bool PdfBuiltInEncoding::tryGetCodePoints(const PdfCharCode& codeUnit, const uns
     if (codeUnit.Code >= 256)
         return false;
 
-    const char32_t* cpUnicodeTable = this->GetToUnicodeTable();
-    codePoints = CodePointSpan(cpUnicodeTable[codeUnit.Code]);
+    char32_t codePoint = this->GetToUnicodeTable()[codeUnit.Code];
+    if (codePoint == U'\0')
+    {
+        // The code is undefined in the encoding
+        codePoints = { };
+        return false;
+    }
+
+    codePoints = CodePointSpan(codePoint);
     return true;
 }

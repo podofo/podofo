@@ -488,6 +488,66 @@ TEST_CASE("TestTrueTypeSuffixedGlyphName")
     REQUIRE(gid == 1629);
 }
 
+TEST_CASE("TestType1SymbolicBuiltInEncoding")
+{
+    // The symbolic font has no /Encoding, so the code points come from the built-in
+    // encoding of the CFF, whose codes are not the Unicode code points of the glyphs
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]/Resources<</Font<</F1 4 0 R>>>>>>endobj
+4 0 obj<</Type/Font/Subtype/Type1/BaseFont/A/FontDescriptor 5 0 R>>endobj
+5 0 obj<</Type/FontDescriptor/FontName/A/Flags 4/FontBBox[0 0 1000 1000]/ItalicAngle 0/Ascent 800/Descent -200/CapHeight 700/StemV 80/FontFile3 6 0 R>>endobj
+6 0 obj<</Subtype/Type1C/Length 0>>stream
+endstream
+endobj
+trailer<</Root 1 0 R/Size 7>>
+startxref
+999999
+%%EOF)";
+
+    // Header, Name INDEX, Top DICT INDEX (charset, Encoding, CharStrings, Private),
+    // String INDEX ("g12"), Global Subr INDEX, charset (.notdef, space, quoteright, g12),
+    // Encoding (0x20, 0x92, 0x4D), CharStrings INDEX, Private DICT
+    const unsigned char cffData[] = {
+        0x01, 0x00, 0x04, 0x01,
+        0x00, 0x01, 0x01, 0x01, 0x02, 0x41,
+        0x00, 0x01, 0x01, 0x01, 0x1A,
+        0x1D, 0x00, 0x00, 0x00, 0x32, 0x0F,
+        0x1D, 0x00, 0x00, 0x00, 0x39, 0x10,
+        0x1D, 0x00, 0x00, 0x00, 0x3E, 0x11,
+        0x8D, 0x1D, 0x00, 0x00, 0x00, 0x4A, 0x12,
+        0x00, 0x01, 0x01, 0x01, 0x04, 'g', '1', '2',
+        0x00, 0x00,
+        0x00, 0x00, 0x01, 0x00, 0x08, 0x01, 0x87,
+        0x00, 0x03, 0x20, 0x92, 0x4D,
+        0x00, 0x04, 0x01, 0x01, 0x02, 0x03, 0x04, 0x05, 0x0E, 0x0E, 0x0E, 0x0E,
+        0x8B, 0x14,
+    };
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& fontObj = *doc.GetPages().GetPageAt(0).GetResources().GetResource(PdfResourceType::Font, "F1");
+    fontObj.GetDictionary().MustFindKey("FontDescriptor").GetDictionary().MustFindKey("FontFile3")
+        .MustGetStream().SetData(bufferview((const char*)cffData, sizeof(cffData)));
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(fontObj, font));
+    auto& toUnicode = font->GetEncoding().GetToUnicodeMapSafe();
+    CodePointSpan codePoints;
+    REQUIRE(toUnicode.TryGetCodePoints(PdfCharCode(0x92, 1), codePoints));
+    REQUIRE(*codePoints == U'\u2019');
+    unsigned gid;
+    REQUIRE(font->TryGetGID(U'\u2019', PdfGlyphAccess::FontProgram, gid));
+    REQUIRE(gid == 2);
+    // "g12" has no Unicode value
+    REQUIRE(!toUnicode.TryGetCodePoints(PdfCharCode(0x4D, 1), codePoints));
+    // Codes not in the built-in encoding fall back to StandardEncoding,
+    // except the ones undefined there
+    REQUIRE(toUnicode.TryGetCodePoints(PdfCharCode(0x41, 1), codePoints));
+    REQUIRE(*codePoints == U'A');
+    REQUIRE(!toUnicode.TryGetCodePoints(PdfCharCode(0x80, 1), codePoints));
+}
+
 TEST_CASE("TestType3ProxyFontMissingCharProc")
 {
     // The /Differences name of the Type3 font has no entry in /CharProcs:

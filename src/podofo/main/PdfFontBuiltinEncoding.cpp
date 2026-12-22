@@ -66,7 +66,7 @@ PdfEncodingMapConstPtr PdfFontMetrics::getFontType1BuiltInEncoding(FT_Face face)
     // contain other character sets, to which the encodings mentioned previously ordinarily do not apply.
     // Such font programs have built - in encodings that are usually unique to each font"
 
-    // "...the font program’s built-in encoding, as described in 9.6.5, "Character
+    // "...the font program's built-in encoding, as described in 9.6.5, "Character
     // encoding" and further elaborated in the subclauses on specific font types.
     // Otherwise, for a nonsymbolic font, it shall be StandardEncoding, and for a
     // symbolic font, it shall be the font's built-in encoding"
@@ -78,47 +78,62 @@ PdfEncodingMapConstPtr PdfFontMetrics::getFontType1BuiltInEncoding(FT_Face face)
     if ((GetFlags() & PdfFontDescriptorFlags::NonSymbolic) != PdfFontDescriptorFlags::None)
         return PdfEncodingMapFactory::GetStandardEncodingInstancePtr();
 
-    if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) == 0)
+    // NOTE: FreeType exposes the built-in encoding of Type1 and CFF
+    // font programs as the only charmap of the Adobe platform
+    FT_CharMap builtinCharmap = nullptr;
+    for (FT_Int i = 0; i < face->num_charmaps; i++)
     {
-        // NOTE: It's enough to try to select an unicode charmap,
-        // as freetype generates a unicode charmap for Type1 fonts
-        // even if they do not contain one using the Adobe Glyph List (AGL)
-        // https://gitlab.freedesktop.org/freetype/freetype/-/blob/master/devel/ftoption.h?ref_type=85c8efe0afa5ad0df35114e317a065f544943c52#L339
-        // TODO: Make a fallback in case FT_CONFIG_OPTION_ADOBE_GLYPH_LIST is not defined
-        // This requires selecting FT_ENCODING_ADOBE_STANDARD or FT_ENCODING_ADOBE_STANDARD,
-        // iterate all codes to 0xFF, get the glyph name for the selected glyph and
-        // convert to unicode with PdfDifferenceEncoding::TryGetCodePointsFromCharName()
-
-        FT_UInt index;
-        PdfCharCodeMap codeMap;
-        CodePointSpan codepoints;
-
-        // NOTE: It's safe to assume the base encoding is a one byte encoding.
-        // Iterate all the range, as the base encoding may be narrow
-        auto& standardEncoding = PdfEncodingMapFactory::GetStandardEncodingInstance();
-        for (unsigned code = 0; code <= 0xFFU; code++)
+        if (face->charmaps[i]->platform_id == TT_PLATFORM_ADOBE)
         {
-            index = FT_Get_Char_Index(face, code);
-            if (index != 0)
-            {
-                // If the match succeeded then by definition the code
-                // is a also a valid Unicode code point, so we can just
-                // add an identity mapping
-                codeMap.PushMapping(PdfCharCode(code, 1), (char32_t)code);
-                continue;
-            }
-
-            // If the character is not mapped by this char map, we use
-            // the standard encoding as a fallback. This is not documented
-            // in the specification but it's been tested with Adobe Acrobat
-            if (!standardEncoding.TryGetCodePoints(PdfCharCode(code, 1), codepoints))
-                continue;
-
-            codeMap.PushMapping(PdfCharCode(code, 1), codepoints);
+            builtinCharmap = face->charmaps[i];
+            break;
         }
-
-        return PdfEncodingMapConstPtr(new PdfFontBuiltinType1Encoding(std::move(codeMap)));
     }
 
-    return nullptr;
+    if (builtinCharmap == nullptr)
+        return nullptr;
+
+    // Collect the GIDs first, then restore the previously selected
+    // charmap, as other lookups on the face expect the Unicode one
+    FT_CharMap prevCharmap = face->charmap;
+    if (FT_Set_Charmap(face, builtinCharmap) != 0)
+        return nullptr;
+
+    array<FT_UInt, 256> gids;
+    for (unsigned code = 0; code < gids.size(); code++)
+        gids[code] = FT_Get_Char_Index(face, code);
+
+    if (prevCharmap != nullptr)
+        (void)FT_Set_Charmap(face, prevCharmap);
+
+    PdfCharCodeMap codeMap;
+    CodePointSpan codePoints;
+    char glyphName[64];
+    auto& standardEncoding = PdfEncodingMapFactory::GetStandardEncodingInstance();
+    for (unsigned code = 0; code < gids.size(); code++)
+    {
+        if (gids[code] == 0)
+        {
+            // The code is not in the built-in encoding: this is
+            // unspecified, but Adobe Acrobat searches the text using StandardEncoding
+            if (standardEncoding.TryGetCodePoints(PdfCharCode(code, 1), codePoints))
+                codeMap.PushMapping(PdfCharCode(code, 1), codePoints);
+
+            continue;
+        }
+
+        // 9.6.5.2 Encodings for Type 1 fonts "A Type 1 font program's glyph descriptions
+        // are keyed by glyph names, not by character codes".
+        if (FT_Get_Glyph_Name(face, gids[code], glyphName, (FT_UInt)std::size(glyphName)) != 0)
+            continue;
+
+        // NOTE: The search is bounded, even if FT_Get_Glyph_Name() always zero-terminates the name
+        string_view name(glyphName, std::find(std::begin(glyphName), std::end(glyphName), '\0') - std::begin(glyphName));
+
+        // NOTE: Glyph names with no Unicode value, e.g. "g12", are left unmapped
+        if (PdfDifferenceEncoding::TryGetCodePointsFromCharName(name, codePoints))
+            codeMap.PushMapping(PdfCharCode(code, 1), codePoints);
+    }
+
+    return PdfEncodingMapConstPtr(new PdfFontBuiltinType1Encoding(std::move(codeMap)));
 }

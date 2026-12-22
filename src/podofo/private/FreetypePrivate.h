@@ -7,6 +7,7 @@
 // Old freetype versions requires <ft2build.h> to be included first
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_TRUETYPE_IDS_H
 
 #include <podofo/main/PdfDeclarations.h>
 #include <podofo/main/PdfName.h>
