@@ -1003,6 +1003,41 @@ TEST_CASE("TestAddSubsetCIDsWithoutSubsetting")
     proxy->AddSubsetCIDs(PdfString::FromRaw("TEST"));
 }
 
+TEST_CASE("TestToUnicodeReplacedCodes")
+{
+    // The glyph name "g0" has no Unicode value, so code 0 maps to U+0000,
+    // which the /ToUnicode written for the proxy font maps to U+FFFD
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]/Resources<</Font<</F1 4 0 R>>>>>>endobj
+4 0 obj<</Type/Font/Subtype/Type3/FontBBox[0 0 1 1]/FontMatrix[1 0 0 1 0 0]/CharProcs<</g0 5 0 R/A 5 0 R>>/Encoding<</Type/Encoding/Differences[0/g0/A]>>/FirstChar 0/LastChar 1/Widths[1 1]>>endobj
+5 0 obj<</Length 6>>stream
+1 0 d0
+endstream
+endobj
+trailer<</Root 1 0 R/Size 6>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(doc.GetObjects().MustGetObject(PdfReference(4, 0)), font));
+    PdfFont* proxy;
+    REQUIRE(font->TryCreateProxyFont(proxy));
+    proxy->AddSubsetCIDs(PdfString::FromRaw(string_view("\0\1", 2)));
+    doc.GetFonts().EmbedFonts();
+
+    auto toUnicode = PdfEncodingMapFactory::ParseCMapEncoding(proxy->GetDictionary().MustFindKey("ToUnicode"));
+    CodePointSpan codePoints;
+    REQUIRE(toUnicode->TryGetCodePoints(PdfCharCode(0, 1), codePoints));
+    REQUIRE(*codePoints == U'\uFFFD');
+    REQUIRE(toUnicode->TryGetCodePoints(PdfCharCode(1, 1), codePoints));
+    REQUIRE(*codePoints == U'A');
+}
+
 TEST_CASE("TestFontManagerAfterGarbageCollection")
 {
     // Imported fonts not yet used are collected: the manager drops them

@@ -388,9 +388,9 @@ void PdfEncodingMapSimple::AppendToUnicodeEntries(OutputStream& stream, const Pd
         {
             if (!TryGetCodePoints(PdfCharCode(code), codePoints))
             {
-                // If we don't find the code in the encoding/font
-                // just map it to null
-                stream.Write("<0000>\n");
+                // The array needs a value also for codes missing in the
+                // encoding/font: map them to U+FFFD REPLACEMENT CHARACTER
+                stream.Write("<FFFD>\n");
                 continue;
             }
 

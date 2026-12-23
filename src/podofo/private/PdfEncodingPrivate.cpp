@@ -405,6 +405,16 @@ bool PoDoFo::IsPdfDocEncodingEqualToString(string_view pdfDocEncoded, string_vie
     return pos == utf8.length();
 }
 
+bool PoDoFo::IsValidTextCodePointPDFA(char32_t codePoint)
+{
+    return !IsForbiddenTextCodePointPDFA(codePoint) && utf8::internal::is_code_point_valid(codePoint);
+}
+
+bool PoDoFo::IsValidTextCodePoint(char32_t codePoint)
+{
+    return codePoint != U'\0' && codePoint != 0xFFFE && utf8::internal::is_code_point_valid(codePoint);
+}
+
 void PoDoFo::AppendCIDMappingEntriesTo(OutputStream& stream, const PdfCharCodeMap& charMap, charbuff& temp)
 {
     auto& mappings = charMap.GetMappings();

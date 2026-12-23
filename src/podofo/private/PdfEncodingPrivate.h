@@ -36,6 +36,23 @@ namespace PoDoFo
     /// Check if the PdfDocEncoding string decodes to the given utf-8 string, without allocating
     bool IsPdfDocEncodingEqualToString(std::string_view pdfDocEncoded, std::string_view utf8);
 
+    /// Check if the code point is U+0000, U+FEFF or U+FFFE, which are skipped when
+    /// drawing text. While not strictly prohibited by ISO 32000, ISO 19005-4:2020 6.2.10.7
+    /// limits these code points in /ToUnicode cmaps, hence we restrict them where relevant
+    inline bool IsForbiddenTextCodePointPDFA(char32_t codePoint)
+    {
+        return codePoint == U'\0' || codePoint == 0xFEFF || codePoint == 0xFFFE;
+    }
+
+    /// Check if the code point is valid and it's not forbidden in text by PDF/A-4
+    /// @remarks Use it for code points coming from document data
+    bool IsValidTextCodePointPDFA(char32_t codePoint);
+
+    /// Check if the code point is valid and it's not U+0000 or U+FFFE, which are
+    /// skipped when extracting text. U+FEFF is kept, as pdfium and Adobe Acrobat do
+    /// @remarks Use it for code points coming from document data
+    bool IsValidTextCodePoint(char32_t codePoint);
+
     // Map code point(s) -> code units
     struct CodePointMapNode
     {

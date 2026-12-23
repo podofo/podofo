@@ -298,6 +298,48 @@ startxref
     REQUIRE(entries[0].Text == "x");
 }
 
+TEST_CASE("TestExtractionSkipsInvalidTextCodePoints")
+{
+    // The /ToUnicode maps B, C and D to U+FEFF, U+FFFE and U+0000: only the first
+    // is valid as text, the same as per PDFium. The zero widths keep the glyphs adjacent
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
+4 0 obj<</Length 26>>stream
+BT /F1 12 Tf (ABCDA) Tj ET
+endstream
+endobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica/FirstChar 65/LastChar 68/Widths[556 0 0 0]/ToUnicode 6 0 R>>endobj
+6 0 obj<</Length 121>>stream
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+4 beginbfchar
+<41> <0041>
+<42> <FEFF>
+<43> <FFFE>
+<44> <0000>
+endbfchar
+endstream
+endobj
+trailer<</Root 1 0 R/Size 7>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& page = doc.GetPages().GetPageAt(0);
+    vector<PdfTextEntry> entries;
+    page.ExtractTextTo(entries);
+    REQUIRE(entries.size() == 1);
+    REQUIRE(entries[0].Text == "A\xEF\xBB\xBF" "A");
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(*page.GetResources().GetResource(PdfResourceType::Font, "F1"), font));
+    REQUIRE(font->GetEncoding().ConvertToUtf8(PdfString::FromRaw(string_view("ABCDA"))) == "A\xEF\xBB\xBF" "A");
+}
+
 TEST_CASE("TestWholeWordSubstringInvalidUtf8")
 {
     // Shown without a font, the literal string is taken as is: the invalid

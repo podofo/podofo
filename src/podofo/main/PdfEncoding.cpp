@@ -29,6 +29,7 @@ namespace PoDoFo
 
 static PdfCharCode fetchFallbackCharCode(string_view::iterator& it, const string_view::iterator& end, const PdfEncodingLimits& limits);
 static void pushCodeRangeSize(vector<unsigned char>& codeRangeSizes, unsigned char codeRangeSize);
+static bool hasInvalidTextCodePointsPDFA(const PdfEncodingMap& toUnicode, const PdfCharCode& code);
 
 PdfEncoding::PdfEncoding()
     : PdfEncoding(NullEncodingId, shared_ptr(PdfEncodingMapFactory::GetNullEncodingInstancePtr()), nullptr)
@@ -127,6 +128,14 @@ bool PdfEncoding::TryConvertToEncoded(const string_view& str, charbuff& encoded)
         auto end = str.end();
         while (it != end)
         {
+            auto next = it;
+            if (PoDoFo::IsForbiddenTextCodePointPDFA(utf8::next(next, end)))
+            {
+                // Skip code points forbidden in text by PDF/A
+                it = next;
+                continue;
+            }
+
             PdfCharCode code;
             if (!toUnicode->TryGetNextCharCode(it, end, code))
                 return false;
@@ -149,6 +158,10 @@ bool PdfEncoding::TryConvertToEncoded(const string_view& str, charbuff& encoded)
         while (it != end)
         {
             char32_t cp = utf8::next(it, end);
+            // Skip code points forbidden in text by PDF/A
+            if (PoDoFo::IsForbiddenTextCodePointPDFA(cp))
+                continue;
+
             unsigned gid;
             if (!metrics.TryGetGID(cp, gid))
                 return false;
@@ -233,7 +246,7 @@ bool PdfEncoding::tryConvertEncodedToUtf8(const string_view& encoded, string& st
         for (size_t i = 0; i < view.size(); i++)
         {
             char32_t codePoint = view[i];
-            if (codePoint != U'\0' && utf8::internal::is_code_point_valid(codePoint))
+            if (PoDoFo::IsValidTextCodePoint(codePoint))
             {
                 // Validate codepoints to insert
                 utf8::unchecked::append((uint32_t)view[i], std::back_inserter(str));
@@ -628,7 +641,6 @@ void PdfEncoding::writeCIDMapping(PdfObject& cmapObj, const PdfFont& font, const
 
 void PdfEncoding::writeToUnicodeCMap(PdfObject& cmapObj, const PdfFont& font) const
 {
-    (void)font;
     // NOTE: We definitely want a valid Unicode map at this point
     charbuff temp;
     auto& toUnicode = GetToUnicodeMap();
@@ -651,11 +663,70 @@ void PdfEncoding::writeToUnicodeCMap(PdfObject& cmapObj, const PdfFont& font) co
     toUnicode.AppendCodeSpaceRange(output, temp);
 
     toUnicode.AppendToUnicodeEntries(output, font, temp);
+
+    // Override the used codes whose Unicode value is not valid text in
+    // PDF/A-4 by subsequently mapping them to U+FFFD REPLACEMENT CHARACTER
+    // NOTE: CID fonts without subset are not checked, as the used codes are
+    // unknown
+    vector<PdfCharCode> replacedCodes;
+    auto charCodeSubset = font.GetCharCodeSubset();
+    if (charCodeSubset == nullptr)
+    {
+        if (IsSimpleEncoding())
+        {
+            unsigned lastCode = GetLastChar().Code;
+            for (unsigned code = GetFirstChar().Code; code <= lastCode; code++)
+            {
+                PdfCharCode codeUnit(code, 1);
+                if (hasInvalidTextCodePointsPDFA(toUnicode, codeUnit))
+                    replacedCodes.push_back(codeUnit);
+            }
+        }
+    }
+    else
+    {
+        for (auto& code : *charCodeSubset)
+        {
+            if (hasInvalidTextCodePointsPDFA(toUnicode, code))
+                replacedCodes.push_back(code);
+        }
+    }
+
+    // NOTE: A bfchar mapping overrides any previous one, and any bfrange, for the same code
+    if (replacedCodes.size() != 0)
+    {
+        utls::FormatTo(temp, replacedCodes.size());
+        output.Write(temp);
+        output.Write(" beginbfchar\n");
+        for (auto& code : replacedCodes)
+        {
+            code.WriteHexTo(temp);
+            output.Write(temp);
+            output.Write(" <FFFD>\n");
+        }
+        output.Write("endbfchar\n");
+    }
+
     output.Write(
         "endcmap\n"
         "CMapName currentdict /CMap defineresource pop\n"
         "end\n"
         "end");
+}
+
+bool hasInvalidTextCodePointsPDFA(const PdfEncodingMap& toUnicode, const PdfCharCode& code)
+{
+    CodePointSpan codePoints;
+    if (!toUnicode.TryGetCodePoints(code, codePoints))
+        return false;
+
+    for (char32_t codePoint : codePoints.view())
+    {
+        if (!PoDoFo::IsValidTextCodePointPDFA(codePoint))
+            return true;
+    }
+
+    return false;
 }
 
 unsigned PdfEncoding::GetNextId()
@@ -701,7 +772,7 @@ bool PdfStringScanContext::TryScan(PdfCID & cid, string &utf8str, vector<unsigne
         for (size_t i = 0; i < view.size(); i++)
         {
             char32_t codePoint = view[i];
-            if (codePoint != U'\0' && utf8::internal::is_code_point_valid(codePoint))
+            if (PoDoFo::IsValidTextCodePoint(codePoint))
             {
                 // Validate codepoints to insert
                 utf8::unchecked::append((uint32_t)view[i], std::back_inserter(utf8str));

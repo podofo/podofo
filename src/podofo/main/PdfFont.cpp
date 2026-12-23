@@ -785,6 +785,10 @@ bool PdfFont::tryConvertToGIDs(const std::string_view& utf8Str, PdfGlyphAccess a
         while (it != end)
         {
             char32_t cp = utf8::next(it, end);
+            // Skip code points forbidden in text by PDF/A
+            if (PoDoFo::IsForbiddenTextCodePointPDFA(cp))
+                continue;
+
             PdfCharCode codeUnit;
             unsigned cid;
             unsigned gid;
@@ -823,6 +827,10 @@ bool PdfFont::tryConvertToGIDs(const std::string_view& utf8Str, PdfGlyphAccess a
         while (it != end)
         {
             char32_t cp = utf8::next(it, end);
+            // Skip code points forbidden in text by PDF/A
+            if (PoDoFo::IsForbiddenTextCodePointPDFA(cp))
+                continue;
+
             unsigned gid;
             if (!m_Metrics->TryGetGID(cp, gid))
             {
