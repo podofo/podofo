@@ -86,20 +86,21 @@ namespace PoDoFo
     public:
         /// Method to push a mapping.
         /// Given string can be a ligature, es "ffi"
-        /// @remarks The mapping is ignored if codePoints is empty
+        /// @remarks The mapping is ignored if codeUnit has a zero CodeSpaceSize or codePoints is empty
         void PushMapping(const PdfCharCode& codeUnit, const codepointview& codePoints);
 
         /// Convenience method to push a single code point mapping
+        /// @remarks The mapping is ignored if codeUnit has a zero CodeSpaceSize
         void PushMapping(const PdfCharCode& codeUnit, codepoint codePoint);
 
         /// Push a range mapping in the form "srcCodeLo srcCodeHi dstCodeLo".
         /// See 5014.CIDFont_Spec, 7.2 Operator summary for begincidrange specifications
-        /// @remarks The range is ignored if srcCodeHi < srcCodeLo
+        /// @remarks The range is ignored if srcCodeHi < srcCodeLo or srcCodeLo has a zero CodeSpaceSize
         void PushRange(const PdfCharCode& srcCodeLo, unsigned size, codepoint dstCodeLo);
 
         /// Push a range mapping in the form "srcCodeLo srcCodeHi dstCodeLo".
         /// See 5014.CIDFont_Spec, 7.2 Operator summary for beginbfrange specifications
-        /// @remarks The range is ignored if srcCodeHi < srcCodeLo or dstCodeLo is empty
+        /// @remarks The range is ignored if srcCodeHi < srcCodeLo, srcCodeLo has a zero CodeSpaceSize or dstCodeLo is empty
         void PushRange(const PdfCharCode& srcCodeLo, unsigned size, const codepointview& dstCodeLo);
 
         /// Returns false when no mapped identifiers are not found in the map

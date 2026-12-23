@@ -192,7 +192,7 @@ void PdfCharCodeMap::move(PdfCharCodeMap& map) noexcept
 
 void PdfCharCodeMap::PushMapping(const PdfCharCode& codeUnit, const codepointview& codePoints)
 {
-    if (codePoints.size() == 0)
+    if (codeUnit.CodeSpaceSize == 0 || codePoints.size() == 0)
         return;
 
     pushMapping(codeUnit, codePoints);
@@ -200,6 +200,9 @@ void PdfCharCodeMap::PushMapping(const PdfCharCode& codeUnit, const codepointvie
 
 void PdfCharCodeMap::PushMapping(const PdfCharCode& codeUnit, codepoint codePoint)
 {
+    if (codeUnit.CodeSpaceSize == 0)
+        return;
+
     codepointview codePoints = { &codePoint, 1 };
     pushMapping(codeUnit, codePoints);
 }
@@ -214,7 +217,7 @@ void PdfCharCodeMap::PushRange(const PdfCharCode& srcCodeLo, unsigned rangeSize,
     // NOTE: Cap the range so its last code is not 0xFFFFFFFF,
     // so computing the range end never overflows 32 bits
     rangeSize = std::min(rangeSize, numeric_limits<unsigned>::max() - srcCodeLo.Code);
-    if (rangeSize == 0 || dstCodeLo.size() == 0)
+    if (srcCodeLo.CodeSpaceSize == 0 || rangeSize == 0 || dstCodeLo.size() == 0)
         return;
 
     if (rangeSize == 1)
@@ -334,9 +337,6 @@ bool PdfCharCodeMap::TryGetCharCode(codepoint codePoint, PdfCharCode& code) cons
 
 void PdfCharCodeMap::pushMapping(const PdfCharCode& codeUnit, const codepointview& codePoints)
 {
-    if (codeUnit.CodeSpaceSize == 0)
-        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::InvalidHandle, "Code unit must be valid");
-
     m_Mappings[codeUnit] = CodePointSpan(codePoints);
 
     // Update limits
@@ -346,14 +346,23 @@ void PdfCharCodeMap::pushMapping(const PdfCharCode& codeUnit, const codepointvie
 
 void PdfCharCodeMap::updateLimits(const PdfCharCode& codeUnit)
 {
-    if (codeUnit.CodeSpaceSize < m_Limits.MinCodeSize)
-        m_Limits.MinCodeSize = codeUnit.CodeSpaceSize;
-    if (codeUnit.CodeSpaceSize > m_Limits.MaxCodeSize)
-        m_Limits.MaxCodeSize = codeUnit.CodeSpaceSize;
-    if (codeUnit.Code < m_Limits.FirstChar.Code)
-        m_Limits.FirstChar = codeUnit;
-    if (codeUnit.Code > m_Limits.LastChar.Code)
-        m_Limits.LastChar = codeUnit;
+    if (m_Limits.MaxCodeSize == 0)
+    {
+        // NOTE: The default limits hold placeholder codes,
+        // which the first code must replace even when it's 0
+        m_Limits = PdfEncodingLimits(codeUnit.CodeSpaceSize, codeUnit.CodeSpaceSize, codeUnit, codeUnit);
+    }
+    else
+    {
+        if (codeUnit.CodeSpaceSize < m_Limits.MinCodeSize)
+            m_Limits.MinCodeSize = codeUnit.CodeSpaceSize;
+        if (codeUnit.CodeSpaceSize > m_Limits.MaxCodeSize)
+            m_Limits.MaxCodeSize = codeUnit.CodeSpaceSize;
+        if (codeUnit.Code < m_Limits.FirstChar.Code)
+            m_Limits.FirstChar = codeUnit;
+        if (codeUnit.Code > m_Limits.LastChar.Code)
+            m_Limits.LastChar = codeUnit;
+    }
 }
 
 // Get the inverse code point -> char code map, building it on first use.

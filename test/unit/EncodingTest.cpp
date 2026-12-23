@@ -280,6 +280,15 @@ TEST_CASE("TestGetCharCode")
     outofRangeHelper(differenceEncoding);
 }
 
+TEST_CASE("TestCharCodeMapLimitsCodeZero")
+{
+    PdfCharCodeMap map;
+    map.PushMapping(PdfCharCode(0, 2), U'A');
+    auto& limits = map.GetLimits();
+    REQUIRE(limits.FirstChar.CodeSpaceSize == 2);
+    REQUIRE(limits.LastChar.CodeSpaceSize == 2);
+}
+
 TEST_CASE("CMapIdentityTest")
 {
     constexpr string_view OneByteIdentity = R"(
