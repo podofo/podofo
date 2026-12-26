@@ -488,6 +488,33 @@ TEST_CASE("TestTrueTypeSuffixedGlyphName")
     REQUIRE(gid == 1629);
 }
 
+TEST_CASE("TestTrueTypePostTableRawGlyphName")
+{
+    // Glyph names that are not valid UTF-8, both in the post
+    // table and in /Differences, are matched by their raw bytes
+    PdfMemDocument doc;
+    doc.Load(TestUtils::GetTestInputFilePath("PostTableGlyphNames.pdf"));
+    auto& fontObj = *doc.GetPages().GetPageAt(0).GetResources().GetResource(PdfResourceType::Font, "F1");
+    auto& stream = fontObj.GetDictionary().MustFindKey("FontDescriptor").GetDictionary().MustFindKey("FontFile2").MustGetStream();
+    auto fontData = stream.GetCopy();
+
+    // Synthetize a glyph name with a raw byte 0xA3 in the middle, which is not valid UTF-8
+    auto pos = fontData.find("glyphone");
+    REQUIRE(pos != string::npos);
+    fontData[pos + 5] = '\xA3';
+    stream.SetData(fontData);
+    PdfArray differences;
+    differences.Add(static_cast<int64_t>(65));
+    differences.Add(PdfName::FromEscaped("glyph#A3ne"));
+    fontObj.GetDictionary().MustFindKey("Encoding").GetDictionary().AddKey("Differences"_n, differences);
+
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(fontObj, font));
+    unsigned gid;
+    REQUIRE(font->TryGetGID(U'A', PdfGlyphAccess::FontProgram, gid));
+    REQUIRE(gid == 1);
+}
+
 TEST_CASE("TestType1SymbolicBuiltInEncoding")
 {
     // The symbolic font has no /Encoding, so the code points come from the built-in
@@ -575,6 +602,45 @@ startxref
     BufferStreamDevice device(buffer);
     doc.Save(device);
     REQUIRE(proxy->GetDictionary().MustFindKey("CharProcs").GetDictionary().MustFindKey("A").HasStream());
+}
+
+TEST_CASE("TestType3ProxyFontRawGlyphNames")
+{
+    // The glyph names are invalid UTF-8, UTF-8 also valid in PdfDocEncoding,
+    // and UTF-8 with no PdfDocEncoding equivalent: all must be preserved
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]/Resources<</Font<</F1 4 0 R>>>>>>endobj
+4 0 obj<</Type/Font/Subtype/Type3/FontBBox[0 0 1 1]/FontMatrix[1 0 0 1 0 0]/CharProcs<</a#A3 5 0 R/#C3#A9 5 0 R/#E4#B8#AD 5 0 R>>/Encoding<</Type/Encoding/Differences[0/a#A3/#C3#A9/#E4#B8#AD]>>/FirstChar 0/LastChar 2/Widths[1 1 1]>>endobj
+5 0 obj<</Length 6>>stream
+1 0 d0
+endstream
+endobj
+trailer<</Root 1 0 R/Size 6>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(doc.GetObjects().MustGetObject(PdfReference(4, 0)), font));
+    PdfFont* proxy;
+    REQUIRE(font->TryCreateProxyFont(proxy));
+    proxy->AddSubsetCIDs(PdfString::FromRaw(string_view("\0\1\2", 3)));
+    doc.GetFonts().EmbedFonts();
+
+    auto& differences = proxy->GetDictionary().MustFindKey("Encoding").GetDictionary().MustFindKey("Differences").GetArray();
+    auto& charProcs = proxy->GetDictionary().MustFindKey("CharProcs").GetDictionary();
+    constexpr string_view names[] = { "a\xA3"sv, "\xC3\xA9"sv, "\xE4\xB8\xAD"sv };
+    REQUIRE(differences.GetSize() == 4);
+    REQUIRE(charProcs.GetSize() == 3);
+    for (unsigned i = 0; i < std::size(names); i++)
+    {
+        REQUIRE(differences[i + 1].GetName().GetRawData() == names[i]);
+        REQUIRE(charProcs.MustFindKey(names[i]).MustGetStream().GetCopy() == "1 0 d0");
+    }
 }
 
 TEST_CASE("TestGetOrCreateFontFromBufferInvalid")

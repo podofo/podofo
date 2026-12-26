@@ -788,7 +788,7 @@ PdfCIDToGIDMapConstPtr getIntrinsicCIDToGIDMapType1(FT_Face face, const PdfEncod
         }
 
         // "A Type 1 font program’s glyph descriptions are keyed by glyph names, not by character codes"
-        index = FT_Get_Name_Index(face, name->GetString().data());
+        index = FT_Get_Name_Index(face, name->GetRawData().data());
         if (index == 0)
             continue;
 

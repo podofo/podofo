@@ -240,7 +240,7 @@ PdfNameHashMap<unsigned> FT::GetPostMap(FT_Face face)
         if (rc != 0)
             continue;
 
-        ret[PdfName(string_view(buffer))] = (FT_UInt)i;
+        ret[PdfName::FromRaw(string_view(buffer))] = (FT_UInt)i;
     }
 
     return ret;

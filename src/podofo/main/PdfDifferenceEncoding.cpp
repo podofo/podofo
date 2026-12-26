@@ -104,15 +104,18 @@ void PdfDifferenceMap::AddDifference(unsigned char code, const codepointview& co
     addDifference(code, codepoints, composed);
 }
 
-void PdfDifferenceMap::AddDifference(unsigned char code, const string_view& name)
+void PdfDifferenceMap::AddDifference(unsigned char code, const PdfName& name)
 {
+    // NOTE: Glyph names are just bytes, with no assumed encoding: keep
+    // the original name, as it selects the glyph in the font program
+
     // In type3 fonts, glyph names are explicit keys from the font's CharProcs
     // dictionary, therefore they have no meaning
     CodePointSpan codepoints;
     const PdfName* actualName;
     if (PdfDifferenceEncoding::TryGetCodePointsFromCharName(name, codepoints, actualName))
     {
-        addDifference(code, codepoints, actualName == nullptr ? PdfName(name) : *actualName);
+        addDifference(code, codepoints, actualName == nullptr ? name : *actualName);
     }
     else
     {
@@ -483,7 +486,7 @@ bool tryFetchCodePoints(string_view charName, CodePointSpan& codepoints, const P
     }
 
     // "Otherwise, if the component is in AGL, then map it to the corresponding character in that list"
-    auto found = s_aglMap->find(charName);
+    auto found = s_aglMap->find(PdfName::FromRaw(charName));
     if (found != s_aglMap->end())
     {
         codepoints = fetchCodePoints(found->second);

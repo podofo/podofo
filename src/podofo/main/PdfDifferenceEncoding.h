@@ -79,7 +79,7 @@ public:
     const_iterator end() const { return m_differences.end(); }
 
 private:
-    void AddDifference(unsigned char code, const std::string_view& name);
+    void AddDifference(unsigned char code, const PdfName& name);
 
     void addDifference(unsigned char code, const codepointview& codepoints, const PdfName& name);
 

@@ -115,7 +115,7 @@ void PdfFontSimple::embedFontSubset()
             if (cidInfo.OrigCid - first < widths.size())
                 widths[cidInfo.OrigCid - first] = m_Metrics->GetGlyphWidth(cidInfo.Gid.MetricsId) / matrix[0];
 
-            glyphs.push_back(name->GetString());
+            glyphs.push_back(name->GetRawData());
         }
 
         m_Metrics->ExportType3GlyphData(GetDictionary(), glyphs);

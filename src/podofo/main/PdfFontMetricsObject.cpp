@@ -491,7 +491,7 @@ void PdfFontMetricsObject::ExportType3GlyphData(PdfDictionary& fontDict, cspan<s
                 obj = &newObject;
             }
 
-            dstCharProcs.AddKeyIndirect(glyphs[i], *obj);
+            dstCharProcs.AddKeyIndirect(PdfName::FromRaw(glyphs[i]), *obj);
         }
     }
     fontDict.AddKeyIndirect("CharProcs"_n, charProcs);
