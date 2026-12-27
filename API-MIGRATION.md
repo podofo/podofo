@@ -20,6 +20,10 @@ which is new and has no known users, should cause no issue
 to unsigned for consistency. Should cause limited issues
 - `basecompat.h`: Removed the definition of the unprefixed `DEBUG` macro, which was
 set when `_DEBUG` is, that is when building against the MSVC debug runtime
+- `PdfContentStreamOperators`: Changed the type of the name
+operands from `std::string_view` to `PdfName`. Strings still convert implicitly, but they must be
+valid UTF-8 with characters in PdfDocEncoding: use `PdfName::FromRaw` for other names. Classes
+inheriting `PdfContentStreamOperators` must update their overrides
 
 The following are not API breakages but behavioral changes:
 

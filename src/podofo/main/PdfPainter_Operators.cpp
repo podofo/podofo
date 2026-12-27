@@ -140,42 +140,42 @@ void PdfPainter::WStar_Operator()
     PoDoFo::WriteOperator_WStar(m_stream);
 }
 
-void PdfPainter::MP_Operator(const string_view& tag)
+void PdfPainter::MP_Operator(const PdfName& tag)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_MP(m_stream, tag);
 }
 
-void PdfPainter::DP_Operator(const string_view& tag, const PdfDictionary& properties)
+void PdfPainter::DP_Operator(const PdfName& tag, const PdfDictionary& properties)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_DP(m_stream, tag, properties);
 }
 
-void PdfPainter::DP_Operator(const string_view& tag, const std::string_view& propertyDictName)
+void PdfPainter::DP_Operator(const PdfName& tag, const PdfName& propertyDictName)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_DP(m_stream, tag, propertyDictName);
 }
 
-void PdfPainter::BMC_Operator(const string_view& tag)
+void PdfPainter::BMC_Operator(const PdfName& tag)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_BMC(m_stream, tag);
 }
 
-void PdfPainter::BDC_Operator(const string_view& tag, const PdfDictionary& properties)
+void PdfPainter::BDC_Operator(const PdfName& tag, const PdfDictionary& properties)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_BDC(m_stream, tag, properties);
 }
 
-void PdfPainter::BDC_Operator(const string_view& tag, const string_view& propertyDictName)
+void PdfPainter::BDC_Operator(const PdfName& tag, const PdfName& propertyDictName)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
@@ -269,7 +269,7 @@ void PdfPainter::TL_Operator(double leading)
     PoDoFo::WriteOperator_TL(m_stream, leading);
 }
 
-void PdfPainter::Tf_Operator(const string_view& fontName, double fontSize)
+void PdfPainter::Tf_Operator(const PdfName& fontName, double fontSize)
 {
     checkStream();
     checkStatus(StatusTextObject);
@@ -369,7 +369,7 @@ void PdfPainter::d_Operator(const cspan<double>& dashArray, double fase)
     PoDoFo::WriteOperator_d(m_stream, dashArray, fase);
 }
 
-void PdfPainter::ri_Operator(const string_view& intent)
+void PdfPainter::ri_Operator(const PdfName& intent)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
@@ -383,14 +383,14 @@ void PdfPainter::i_Operator(double flatness)
     PoDoFo::WriteOperator_i(m_stream, flatness);
 }
 
-void PdfPainter::gs_Operator(const string_view& dictName)
+void PdfPainter::gs_Operator(const PdfName& dictName)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_gs(m_stream, dictName);
 }
 
-void PdfPainter::Do_Operator(const string_view& xobjname)
+void PdfPainter::Do_Operator(const PdfName& xobjname)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
@@ -404,7 +404,7 @@ void PdfPainter::cs_Operator(PdfColorSpaceType colorSpace)
     PoDoFo::WriteOperator_cs(m_stream, colorSpace);
 }
 
-void PdfPainter::cs_Operator(const string_view& name)
+void PdfPainter::cs_Operator(const PdfName& name)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
@@ -418,7 +418,7 @@ void PdfPainter::CS_Operator(PdfColorSpaceType colorSpace)
     PoDoFo::WriteOperator_CS(m_stream, colorSpace);
 }
 
-void PdfPainter::CS_Operator(const string_view& name)
+void PdfPainter::CS_Operator(const PdfName& name)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
@@ -453,28 +453,28 @@ void PdfPainter::SCN_Operator(const cspan<double>& components)
     PoDoFo::WriteOperator_SCN(m_stream, components);
 }
 
-void PdfPainter::scn_Operator(const cspan<double>& components, const string_view& patternName)
+void PdfPainter::scn_Operator(const cspan<double>& components, const PdfName& patternName)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_scn(m_stream, components, patternName);
 }
 
-void PdfPainter::SCN_Operator(const cspan<double>& components, const string_view& patternName)
+void PdfPainter::SCN_Operator(const cspan<double>& components, const PdfName& patternName)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_SCN(m_stream, components, patternName);
 }
 
-void PdfPainter::scn_Operator(const string_view& patternName)
+void PdfPainter::scn_Operator(const PdfName& patternName)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
     PoDoFo::WriteOperator_scn(m_stream, patternName);
 }
 
-void PdfPainter::SCN_Operator(const string_view& patternName)
+void PdfPainter::SCN_Operator(const PdfName& patternName)
 {
     checkStream();
     checkStatus(StatusDefault | StatusTextObject);
@@ -523,7 +523,7 @@ void PdfPainter::k_Operator(double cyan, double magenta, double yellow, double b
     PoDoFo::WriteOperator_k(m_stream, cyan, magenta, yellow, black);
 }
 
-void PdfPainter::sh_Operator(const string_view& shadingDictName)
+void PdfPainter::sh_Operator(const PdfName& shadingDictName)
 {
     checkStream();
     checkStatus(StatusDefault);

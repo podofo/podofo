@@ -408,6 +408,7 @@ public:
     void ClipPath(const PdfPainterPath& path, bool useEvenOddRule = false);
 
     /// Begin a marked-content sequence (operator BMC)
+    /// @param tag the unescaped tag. UTF-8 strings are preserved as they are
     void BeginMarkedContent(const std::string_view& tag);
 
     /// End a marked-content sequence begun by a BMC or BDC operator 
@@ -544,12 +545,12 @@ private:
     void fStar_Operator() override;
     void W_Operator() override;
     void WStar_Operator() override;
-    void MP_Operator(const std::string_view& tag) override;
-    void DP_Operator(const std::string_view& tag, const PdfDictionary& properties) override;
-    void DP_Operator(const std::string_view& tag, const std::string_view& propertyDictName) override;
-    void BMC_Operator(const std::string_view& tag) override;
-    void BDC_Operator(const std::string_view& tag, const PdfDictionary& properties) override;
-    void BDC_Operator(const std::string_view& tag, const std::string_view& propertyDictName) override;
+    void MP_Operator(const PdfName& tag) override;
+    void DP_Operator(const PdfName& tag, const PdfDictionary& properties) override;
+    void DP_Operator(const PdfName& tag, const PdfName& propertyDictName) override;
+    void BMC_Operator(const PdfName& tag) override;
+    void BDC_Operator(const PdfName& tag, const PdfDictionary& properties) override;
+    void BDC_Operator(const PdfName& tag, const PdfName& propertyDictName) override;
     void EMC_Operator() override;
     void q_Operator() override;
     void Q_Operator() override;
@@ -562,7 +563,7 @@ private:
     void Ts_Operator(double rise) override;
     void Tc_Operator(double charSpace) override;
     void TL_Operator(double leading) override;
-    void Tf_Operator(const std::string_view& fontName, double fontSize) override;
+    void Tf_Operator(const PdfName& fontName, double fontSize) override;
     void Tw_Operator(double wordSpace) override;
     void Tz_Operator(double scale) override;
     void Tj_Operator(const std::string_view& encoded, bool hex) override;
@@ -576,29 +577,29 @@ private:
     void j_Operator(PdfLineJoinStyle style) override;
     void M_Operator(double miterLimit) override;
     void d_Operator(const cspan<double>& dashArray, double fase) override;
-    void ri_Operator(const std::string_view& intent) override;
+    void ri_Operator(const PdfName& intent) override;
     void i_Operator(double flatness) override;
-    void gs_Operator(const std::string_view& dictName) override;
-    void Do_Operator(const std::string_view& xobjname) override;
+    void gs_Operator(const PdfName& dictName) override;
+    void Do_Operator(const PdfName& xobjname) override;
     void cs_Operator(PdfColorSpaceType colorSpace) override;
-    void cs_Operator(const std::string_view& name) override;
+    void cs_Operator(const PdfName& name) override;
     void CS_Operator(PdfColorSpaceType colorSpace) override;
-    void CS_Operator(const std::string_view& name) override;
+    void CS_Operator(const PdfName& name) override;
     void sc_Operator(const cspan<double>& components) override;
     void SC_Operator(const cspan<double>& components) override;
     void scn_Operator(const cspan<double>& components) override;
     void SCN_Operator(const cspan<double>& components) override;
-    void scn_Operator(const cspan<double>& components, const std::string_view& patternName) override;
-    void SCN_Operator(const cspan<double>& components, const std::string_view& patternName) override;
-    void scn_Operator(const std::string_view& patternName) override;
-    void SCN_Operator(const std::string_view& patternName) override;
+    void scn_Operator(const cspan<double>& components, const PdfName& patternName) override;
+    void SCN_Operator(const cspan<double>& components, const PdfName& patternName) override;
+    void scn_Operator(const PdfName& patternName) override;
+    void SCN_Operator(const PdfName& patternName) override;
     void G_Operator(double gray) override;
     void g_Operator(double gray) override;
     void RG_Operator(double red, double green, double blue) override;
     void rg_Operator(double red, double green, double blue) override;
     void K_Operator(double cyan, double magenta, double yellow, double black) override;
     void k_Operator(double cyan, double magenta, double yellow, double black) override;
-    void sh_Operator(const std::string_view& shadingDictName) override;
+    void sh_Operator(const PdfName& shadingDictName) override;
     void BX_Operator() override;
     void EX_Operator() override;
     void Extension_Operator(const std::string_view& opName, const cspan<PdfVariant>& operands) override;

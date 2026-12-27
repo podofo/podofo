@@ -630,7 +630,7 @@ void PdfPainter::SetExtGState(const PdfExtGState& extGState)
 void PdfPainter::BeginMarkedContent(const string_view& tag)
 {
     checkStatus(StatusDefault);
-    PoDoFo::WriteOperator_BMC(m_stream, tag);
+    PoDoFo::WriteOperator_BMC(m_stream, PdfName::FromRaw(tag));
 }
 
 void PdfPainter::EndMarkedContent()

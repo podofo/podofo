@@ -938,8 +938,10 @@ TEST_CASE("TestMarkedContentTagIsEscaped")
     painter.DrawLine(0, 0, 10, 10);
     painter.BeginMarkedContent("a%b (c)/d");
     painter.EndMarkedContent();
-    // A PdfName is passed as its raw PdfDocEncoding data, which is not valid UTF-8
-    painter.BeginMarkedContent(PdfName("Caf\xC3\xA9"));
+    // UTF-8 tags are preserved, also with characters not in PdfDocEncoding
+    painter.BeginMarkedContent("中");
+    painter.EndMarkedContent();
+    painter.BeginMarkedContent(PdfName("Café"));
     painter.EndMarkedContent();
     painter.FinishDrawing();
 
@@ -954,7 +956,8 @@ TEST_CASE("TestMarkedContentTagIsEscaped")
         if (content.GetOperator() == PdfOperator::BMC)
             tags.push_back(content.GetStack()[0].GetName());
     }
-    REQUIRE(tags == vector<PdfName>{ "a%b (c)/d", "Caf\xC3\xA9" });
+    REQUIRE(tags == vector<PdfName>{ "a%b (c)/d", PdfName::FromRaw("中"sv), "Café" });
     REQUIRE(operators == vector<PdfOperator>{ PdfOperator::q, PdfOperator::m, PdfOperator::l,
-        PdfOperator::S, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::Q });
+        PdfOperator::S, PdfOperator::BMC, PdfOperator::EMC, PdfOperator::BMC, PdfOperator::EMC,
+        PdfOperator::BMC, PdfOperator::EMC, PdfOperator::Q });
 }
