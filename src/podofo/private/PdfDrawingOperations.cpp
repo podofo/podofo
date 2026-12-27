@@ -276,7 +276,7 @@ void PoDoFo::WriteOperator_DP(PdfStringStream& stream, const string_view& tag, c
     charbuff buffer;
     writeName(stream, tag);
     stream << ' ';
-    properties.Write(stream, PdfWriteFlags::None, { }, buffer);
+    properties.Write(stream, PdfWriteFlags::None, nullptr, buffer);
     stream << " DP\n";
 }
 
@@ -299,7 +299,7 @@ void PoDoFo::WriteOperator_BDC(PdfStringStream& stream, const string_view& tag, 
     charbuff buffer;
     writeName(stream, tag);
     stream << ' ';
-    properties.Write(stream, PdfWriteFlags::None, { }, buffer);
+    properties.Write(stream, PdfWriteFlags::None, nullptr, buffer);
     stream << " BDC\n";
 }
 
@@ -593,7 +593,7 @@ void PoDoFo::WriteOperator_Extension(PdfStringStream& stream, const string_view&
     charbuff buffer;
     for (unsigned i = 0; i < operands.size(); i++)
     {
-        operands[i].Write(stream, PdfWriteFlags::None, { }, buffer);
+        operands[i].Write(stream, PdfWriteFlags::None, nullptr, buffer);
         stream << ' ';
     }
 
