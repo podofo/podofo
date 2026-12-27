@@ -78,6 +78,7 @@ public:
     /// @param angle1 angle1 in radians measured counterclockwise from the origin
     /// @param angle2 angle2 in radians measured counterclockwise from the origin
     /// @param clockwise The arc is drawn clockwise instead
+    /// @remarks A full circle is drawn if the angles span 2*pi or more in the drawing direction
     void AddArc(double x, double y, double radius, double angle1, double angle2, bool clockwise = false);
 
     /// Append an arc from the current point to the current path

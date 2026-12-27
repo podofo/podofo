@@ -1018,3 +1018,49 @@ TEST_CASE("TestCloseMultipleSubpaths")
     REQUIRE(path2.GetCurrentPoint() == Vector2(100, 100));
     REQUIRE(path2.GetFirstPoint() == Vector2(10, 10));
 }
+
+TEST_CASE("TestArcDirection")
+{
+    PdfMemDocument doc;
+    auto& page = doc.GetPages().CreatePage(Rect(0, 0, 500, 200));
+    PdfPainter painter;
+    painter.SetCanvas(page);
+    painter.TextState.SetFont(doc.GetFonts().GetStandard14Font(PdfStandard14FontType::Helvetica), 10);
+    auto nextColumn = Matrix::CreateTranslation(Vector2(150, 0));
+
+    // Both arcs end at pi/2, going around in opposite directions
+    PdfPainterPath path;
+    path.AddArc(100, 100, 50, 0, numbers::pi / 2, false);
+    REQUIRE(path.GetContent() == R"(150 100 m
+150 127.614237 127.614237 150 100 150 c
+)");
+    painter.DrawPath(path);
+    painter.DrawText("0 to 90, counterclockwise", 45, 25);
+
+    path.Reset();
+    path.AddArc(100, 100, 50, 0, numbers::pi / 2, true);
+    REQUIRE(path.GetContent() == R"(150 100 m
+150 72.385763 127.614237 50 100 50 c
+72.385763 50 50 72.385763 50 100 c
+50 127.614237 72.385763 150 100 150 c
+)");
+    painter.GraphicsState.ConcatenateTransformationMatrix(nextColumn);
+    painter.DrawPath(path);
+    painter.DrawText("0 to 90, clockwise", 60, 25);
+
+    // A full circle
+    path.Reset();
+    path.AddArc(100, 100, 50, 0, 2 * numbers::pi, false);
+    REQUIRE(path.GetContent() == R"(150 100 m
+150 127.614237 127.614237 150 100 150 c
+72.385763 150 50 127.614237 50 100 c
+50 72.385763 72.385763 50 100 50 c
+127.614237 50 150 72.385763 150 100 c
+)");
+    painter.GraphicsState.ConcatenateTransformationMatrix(nextColumn);
+    painter.DrawPath(path);
+    painter.DrawText("0 to 360, counterclockwise", 40, 25);
+
+    painter.FinishDrawing();
+    doc.Save(TestUtils::GetTestOutputFilePath("TestArcDirection.pdf"));
+}

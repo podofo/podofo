@@ -80,10 +80,15 @@ void PoDoFo::WriteArcTo(PdfStringStream& stream, double x0, double y0, double x1
 void PoDoFo::WriteArc(PdfStringStream& stream, double x, double y, double radius,
     double startAngle, double endAngle, bool clockWise, bool startSubpath, Vector2& currP)
 {
-    startAngle = normalizeAngle(startAngle);
-    endAngle = normalizeAngle(endAngle);
-    double angleDiff = endAngle - startAngle;
-    if (!clockWise)
+    // As in the HTML5 canvas, the arc always ends at endAngle and it's a full
+    // circle when the angles span 2*pi or more in the drawing direction
+    double angleDiff = clockWise ? startAngle - endAngle : endAngle - startAngle;
+    if (angleDiff >= 2 * numbers::pi)
+        angleDiff = 2 * numbers::pi;
+    else
+        angleDiff = normalizeAngle(angleDiff);
+
+    if (clockWise)
         angleDiff = -angleDiff;
 
     unsigned subArcCount = (unsigned)std::ceil(std::abs(angleDiff) / (numbers::pi / 2));

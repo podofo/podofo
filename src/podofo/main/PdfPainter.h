@@ -306,6 +306,7 @@ public:
     /// @param startAngle startAngle in radians measured counterclockwise from the origin
     /// @param endAngle endAngle in radians measured counterclockwise from the origin
     /// @param clockwise The arc is drawn clockwise instead
+    /// @remarks A full circle is drawn if the angles span 2*pi or more in the drawing direction
     void DrawArc(double x, double y, double radius, double startAngle, double endAngle, bool clockwise = false);
 
     /// Draw a circle
