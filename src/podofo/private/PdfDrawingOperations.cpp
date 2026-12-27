@@ -88,6 +88,12 @@ void PoDoFo::WriteArc(PdfStringStream& stream, double x, double y, double radius
     else
         angleDiff = normalizeAngle(angleDiff);
 
+    // Control points can't be reliably computed for negligible angles,
+    // eg. left by rounding: draw no curves
+    constexpr double AngleEpsilon = 1e-9;
+    if (angleDiff < AngleEpsilon)
+        angleDiff = 0;
+
     if (clockWise)
         angleDiff = -angleDiff;
 

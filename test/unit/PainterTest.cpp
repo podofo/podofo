@@ -1064,3 +1064,11 @@ TEST_CASE("TestArcDirection")
     painter.FinishDrawing();
     doc.Save(TestUtils::GetTestOutputFilePath("TestArcDirection.pdf"));
 }
+
+TEST_CASE("TestArcNegligibleAngle")
+{
+    // The angles differ only by rounding
+    PdfPainterPath path;
+    path.AddArc(100, 100, 50, 0.1 + 0.2, 0.3, true);
+    REQUIRE(path.GetContent() == "147.766824 114.77601 m\n");
+}
