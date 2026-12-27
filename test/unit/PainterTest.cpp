@@ -997,3 +997,24 @@ TEST_CASE("TestClosedShapesFirstPoint")
     path.AddRectangle(Rect(100, 100, 80, 40));
     REQUIRE(path.GetFirstPoint() == Vector2(100, 100));
 }
+
+TEST_CASE("TestCloseMultipleSubpaths")
+{
+    PdfPainterPath path;
+    path.MoveTo(0, 0);
+    path.AddLineTo(50, 0);
+    path.MoveTo(100, 100);
+    path.AddLineTo(150, 100);
+
+    PdfPainterPath path2;
+    path2.MoveTo(10, 10);
+    path2.AddPath(path, false);
+
+    path.Close();
+    REQUIRE(path.GetCurrentPoint() == Vector2(100, 100));
+    REQUIRE(path.GetFirstPoint() == Vector2(0, 0));
+
+    path2.Close();
+    REQUIRE(path2.GetCurrentPoint() == Vector2(100, 100));
+    REQUIRE(path2.GetFirstPoint() == Vector2(10, 10));
+}

@@ -57,7 +57,9 @@ void PdfPainterPath::AddArc(double x, double y, double radius,
     double angle1, double angle2, bool clockwise)
 {
     bool startSubpath = m_FirstPoint == nullptr;
-    open(x + radius * std::cos(angle1), y + radius * std::sin(angle1));
+    if (startSubpath)
+        open(x + radius * std::cos(angle1), y + radius * std::sin(angle1));
+
     PoDoFo::WriteArc(m_stream, x, y, radius, angle1, angle2, clockwise, startSubpath, m_CurrentPoint);
 }
 
@@ -83,6 +85,7 @@ void PdfPainterPath::AddPath(const PdfPainterPath& path, bool connect)
     open(first.X, first.Y);
     static_cast<OutputStream&>(m_stream).Write(path.GetContent());
     m_CurrentPoint = path.GetCurrentPoint();
+    m_subpathPoint = path.m_subpathPoint;
 }
 
 void PdfPainterPath::AddRectangle(double x, double y, double width, double height,
@@ -102,13 +105,14 @@ void PdfPainterPath::Close()
 {
     checkOpened();
     PoDoFo::WriteOperator_h(m_stream);
-    m_CurrentPoint = *m_FirstPoint;
+    m_CurrentPoint = m_subpathPoint;
 }
 
 void PdfPainterPath::Reset()
 {
     m_stream.Clear();
     m_FirstPoint = nullptr;
+    m_subpathPoint = Vector2();
     m_CurrentPoint = Vector2();
 }
 
@@ -137,8 +141,7 @@ void PdfPainterPath::checkOpened() const
 
 void PdfPainterPath::open(double x, double y)
 {
-    if (m_FirstPoint != nullptr)
-        return;
-
-    m_FirstPoint = Vector2(x, y);
+    m_subpathPoint = Vector2(x, y);
+    if (m_FirstPoint == nullptr)
+        m_FirstPoint = m_subpathPoint;
 }
