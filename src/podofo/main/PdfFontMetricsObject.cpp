@@ -212,18 +212,19 @@ PdfFontMetricsObject::PdfFontMetricsObject(const PdfDictionary& fontDict,
             vector<double> widths;
             while (pos < widthsArr.GetSize())
             {
-                int64_t start = widthsArr.MustFindAt(pos++).GetNumberLenient();
+                int64_t start;
+                if (!widthsArr.MustFindAt(pos++).TryGetNumberLenient(start)
+                    || start < 0 || start > MAX_CID)
+                {
+                    // Invalid starting CID, stop parsing
+                    break;
+                }
+
                 auto second = widthsArr.FindAt(pos);
                 if (second == nullptr)
                 {
                     // The reference is dangling: we can't tell the entry
                     // format anymore, so stop parsing here
-                    break;
-                }
-
-                if (start < 0 || start > MAX_CID)
-                {
-                    // Invalid starting CID, stop parsing
                     break;
                 }
 
@@ -247,11 +248,12 @@ PdfFontMetricsObject::PdfFontMetricsObject(const PdfDictionary& fontDict,
                 }
                 else
                 {
-                    int64_t end = widthsArr.MustFindAt(pos++).GetNumberLenient();
+                    int64_t end;
+                    bool validEnd = widthsArr.MustFindAt(pos++).TryGetNumberLenient(end);
                     double width = widthsArr.FindAtAsSafe<double>(pos++, 0) * m_Matrix[0];
-                    if (end < start)
+                    if (!validEnd || end < start)
                     {
-                        // Malformed descending range, skip it
+                        // Invalid ending CID or descending range, skip it
                         continue;
                     }
 

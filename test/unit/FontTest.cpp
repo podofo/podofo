@@ -307,6 +307,61 @@ startxref
     ASSERT_EQUAL(metrics.GetGlyphWidth(1114111, PdfGlyphAccess::ReadMetrics), 0.5);
 }
 
+TEST_CASE("TestCIDFontWidthsInvalidCIDs")
+{
+    // Replace the /W widths of the CIDs 71-86 with a range that has an invalid end,
+    // which is skipped, and with an invalid start, which stops the parsing.
+    // The length is the same, so the cross-reference table is still valid
+    constexpr string_view valid = " 296 468 534 268 256 496 253 819 547 510 524 511 371 367 305 531";
+    constexpr string_view invalid = "] 70 9999999999999999999.0 2000 9999999999999999999.0 84 900 87[";
+    static_assert(valid.size() == invalid.size());
+
+    string buffer;
+    TestUtils::ReadTestInputFileTo(buffer, "TemplateClearText.pdf");
+    buffer.replace(buffer.find(valid), valid.size(), invalid);
+    TestUtils::WriteTestOutputFileTo("TestCIDFontWidthsInvalidCIDs.pdf", buffer);
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(buffer);
+    auto& page = doc.GetPages().GetPageAt(0);
+    auto& fontObj = *page.GetResources().GetResource(PdfResourceType::Font, "C0_0");
+    unique_ptr<PdfFont> font;
+    REQUIRE(PdfFont::TryCreateFromObject(fontObj, font));
+
+    // The page text is "Test": "T" and "e" have a width, "s" has the default one
+    auto& metrics = font->GetMetrics();
+    unsigned count = metrics.GetGlyphCount(PdfGlyphAccess::ReadMetrics);
+    REQUIRE(count == 71);
+    ASSERT_EQUAL(metrics.GetGlyphWidth(53, PdfGlyphAccess::ReadMetrics), 0.617);
+    ASSERT_EQUAL(metrics.GetGlyphWidth(70, PdfGlyphAccess::ReadMetrics), 0.425);
+    ASSERT_EQUAL(metrics.GetGlyphWidth(84, PdfGlyphAccess::ReadMetrics), 1);
+
+    vector<PdfTextEntry> entries;
+    page.ExtractTextTo(entries);
+    REQUIRE(entries.size() == 1);
+    REQUIRE(entries[0].Text == "Test");
+
+    // Save the widths as they were read: the text must have the same length
+    PdfArray widths;
+    for (unsigned i = 0; i < count; i++)
+        widths.Add(PdfObject(metrics.GetGlyphWidth(i, PdfGlyphAccess::ReadMetrics) * 1000));
+
+    PdfArray w;
+    w.Add(PdfObject(static_cast<int64_t>(0)));
+    w.Add(PdfObject(widths));
+    auto& descendantFonts = fontObj.GetDictionary().MustFindKey("DescendantFonts").GetArray();
+    descendantFonts.MustFindAt(0).GetDictionary().AddKey("W"_n, w);
+    auto parsedPath = TestUtils::GetTestOutputFilePath("TestCIDFontWidthsInvalidCIDs-Parsed.pdf");
+    doc.Save(parsedPath);
+
+    PdfMemDocument parsedDoc;
+    parsedDoc.Load(parsedPath);
+    vector<PdfTextEntry> parsedEntries;
+    parsedDoc.GetPages().GetPageAt(0).ExtractTextTo(parsedEntries);
+    REQUIRE(parsedEntries.size() == 1);
+    REQUIRE(parsedEntries[0].Text == "Test");
+    ASSERT_EQUAL(parsedEntries[0].Length, entries[0].Length);
+}
 TEST_CASE("TestExportCIDToGIDMap")
 {
     PdfMemDocument doc;
