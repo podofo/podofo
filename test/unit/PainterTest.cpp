@@ -978,3 +978,22 @@ TEST_CASE("TestArcStartsSubpath")
     REQUIRE(painter.GetContent().substr(0, 8) == "20 20 m\n");
     painter.FinishDrawing();
 }
+
+TEST_CASE("TestClosedShapesFirstPoint")
+{
+    PdfPainterPath path;
+    path.AddCircle(100, 100, 50);
+    REQUIRE(path.GetFirstPoint() == Vector2(150, 100));
+
+    path.Reset();
+    path.AddEllipse(100, 100, 80, 40);
+    REQUIRE(path.GetFirstPoint() == Vector2(100, 120));
+
+    path.Reset();
+    path.AddRectangle(100, 100, 80, 40, 10, 10);
+    REQUIRE(path.GetFirstPoint() == Vector2(110, 100));
+
+    path.Reset();
+    path.AddRectangle(Rect(100, 100, 80, 40));
+    REQUIRE(path.GetFirstPoint() == Vector2(100, 100));
+}

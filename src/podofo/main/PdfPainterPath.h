@@ -130,6 +130,8 @@ public:
 
 private:
     void checkOpened() const;
+    // Set the first point, if unset. Closed shapes call it after being
+    // written, when the current point is their starting point
     void open(double x, double y);
 
 private:

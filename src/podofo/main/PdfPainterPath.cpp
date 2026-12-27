@@ -63,15 +63,15 @@ void PdfPainterPath::AddArc(double x, double y, double radius,
 
 void PdfPainterPath::AddCircle(double x, double y, double radius)
 {
-    open(x, y);
     PoDoFo::WriteCircle(m_stream, x, y, radius, m_CurrentPoint);
+    open(m_CurrentPoint.X, m_CurrentPoint.Y);
 }
 
 void PdfPainterPath::AddRectangle(const Rect& rect, double roundX, double roundY)
 {
-    open(m_CurrentPoint.X, m_CurrentPoint.Y);
     PoDoFo::WriteRectangle(m_stream, rect.X, rect.Y,
         rect.Width, rect.Height, roundX, roundY, m_CurrentPoint);
+    open(m_CurrentPoint.X, m_CurrentPoint.Y);
 }
 
 void PdfPainterPath::AddPath(const PdfPainterPath& path, bool connect)
@@ -88,14 +88,14 @@ void PdfPainterPath::AddPath(const PdfPainterPath& path, bool connect)
 void PdfPainterPath::AddRectangle(double x, double y, double width, double height,
     double roundX, double roundY)
 {
-    open(x, y);
     PoDoFo::WriteRectangle(m_stream, x, y, width, height, roundX, roundY, m_CurrentPoint);
+    open(m_CurrentPoint.X, m_CurrentPoint.Y);
 }
 
 void PdfPainterPath::AddEllipse(double x, double y, double width, double height)
 {
-    open(x, y);
     PoDoFo::WriteEllipse(m_stream, x, y, width, height, m_CurrentPoint);
+    open(m_CurrentPoint.X, m_CurrentPoint.Y);
 }
 
 void PdfPainterPath::Close()
