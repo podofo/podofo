@@ -40,7 +40,8 @@ void PoDoFo::WriteArcTo(PdfStringStream& stream, double x0, double y0, double x1
 
     // Like HTML5 canvas, draw a line to (x1, y1) when coincident
     // or collinear points or a zero radius define no arc
-    if (radius == 0 || std::abs(x1_0 * y1_2 - y1_0 * x1_2) <= ANGLE_EPSILON * norm1 * norm2)
+    double cross = std::abs(x1_0 * y1_2 - y1_0 * x1_2);
+    if (radius == 0 || cross <= ANGLE_EPSILON * norm1 * norm2)
     {
         PoDoFo::WriteOperator_l(stream, x1, y1);
         currP.X = x1;
@@ -48,11 +49,14 @@ void PoDoFo::WriteArcTo(PdfStringStream& stream, double x0, double y0, double x1
         return;
     }
 
-    // Compute the tangent points
-    double x1t = x1 + x1_0 / norm1 * radius;
-    double y1t = y1 + y1_0 / norm1 * radius;
-    double x2t = x1 + x1_2 / norm2 * radius;
-    double y2t = y1 + y1_2 / norm2 * radius;
+    // Compute the tangent points. Their distance from (x1, y1) is
+    // radius / tan(angle / 2), for the angle of the corner
+    double angle = std::atan2(cross, x1_0 * x1_2 + y1_0 * y1_2);
+    double distance = radius / std::tan(angle / 2);
+    double x1t = x1 + x1_0 / norm1 * distance;
+    double y1t = y1 + y1_0 / norm1 * distance;
+    double x2t = x1 + x1_2 / norm2 * distance;
+    double y2t = y1 + y1_2 / norm2 * distance;
 
     // Compute a two-point form -(y2–y1)*(x-x1) + (x2-x1)*(y-y1) = 0 and
     // then find the equation of perpendicular on the point (x1,y1) with b*x - a*y + a * y1 − b * x1 = 0

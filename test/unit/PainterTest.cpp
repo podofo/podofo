@@ -1102,3 +1102,18 @@ TEST_CASE("TestPainterPathArcToCollinearRounded")
     path.AddArcTo(10.1, 20.3, 30.3, 60.9, 5);
     REQUIRE(path.GetContent() == "0 0 m\n10.1 20.3 l\n");
 }
+
+TEST_CASE("TestPainterPathArcToRadius")
+{
+    // Sharp corner: the arc has center (60, 120) and radius 20
+    PdfPainterPath path;
+    path.MoveTo(0, 100);
+    path.AddArcTo(100, 100, 70, 140, 20);
+    REQUIRE(path.GetContent() == "0 100 m\n60 100 l\n76.480906 100 85.888544 118.815275 76 132 c\n");
+
+    // Wide corner: the arc has center (90, 120) and radius 20
+    path.Reset();
+    path.MoveTo(0, 100);
+    path.AddArcTo(100, 100, 130, 140, 20);
+    REQUIRE(path.GetContent() == "0 100 m\n90 100 l\n96.295146 100 102.222912 102.963883 106 108 c\n");
+}
