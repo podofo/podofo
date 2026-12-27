@@ -729,7 +729,7 @@ void adjustByteRange(StreamDevice& device, size_t byteRangeOffset, size_t magicO
     byteRangeArr.Add(PdfObject(static_cast<int64_t>(fileEnd - (contentsBeaconOffset + contentsBeaconSize))));
 
     device.Seek(byteRangeOffset);
-    byteRangeArr.Write(device, PdfWriteFlags::None, { }, buffer);
+    byteRangeArr.Write(device, PdfWriteFlags::None, nullptr, buffer);
 }
 
 void setSignature(StreamDevice& device, const string_view& contentsData,
@@ -740,7 +740,7 @@ void setSignature(StreamDevice& device, const string_view& contentsData,
     // Position at contents beacon after '<'
     device.Seek(conentsBeaconOffset);
     // Write the beacon data
-    sig.Write(device, PdfWriteFlags::None, { }, buffer);
+    sig.Write(device, PdfWriteFlags::None, nullptr, buffer);
 }
 
 void prepareBeaconsData(size_t signatureSize, string& contentsBeacon, string& byteRangeBeacon)
