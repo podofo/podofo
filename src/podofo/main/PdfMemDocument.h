@@ -156,7 +156,8 @@ public:
     ///
     /// @param userPassword the user password (if empty the user does not have
     ///                      to enter a password to open the document)
-    /// @param ownerPassword the owner password
+    /// @param ownerPassword the owner password (if empty the user password is
+    ///                       used instead)
     /// @param protection several PdfPermissions values or'ed together to set
     ///                    the users permissions for this document
     /// @param algorithm the revision of the encryption algorithm to be used

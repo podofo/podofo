@@ -274,6 +274,32 @@ TEST_CASE("TestAESV3InvalidPassword")
         PdfEncryptionAlgorithm::AESV3R5, PdfKeyLength::L256), PdfErrorCode::InvalidPassword);
 }
 
+TEST_CASE("TestEmptyOwnerPassword")
+{
+    PdfEncryptionAlgorithm algorithms[] = {
+        PdfEncryptionAlgorithm::RC4V2,
+        PdfEncryptionAlgorithm::AESV2,
+        PdfEncryptionAlgorithm::AESV3R5,
+        PdfEncryptionAlgorithm::AESV3R6,
+    };
+
+    for (auto algorithm : algorithms)
+    {
+        PdfMemDocument doc;
+        doc.GetPages().CreatePage();
+        doc.SetEncrypted(PDF_USER_PASSWORD, "", s_protection, algorithm);
+
+        charbuff buffer;
+        BufferStreamDevice device(buffer);
+        doc.Save(device);
+
+        ASSERT_THROW_WITH_ERROR_CODE(doc.LoadFromBuffer(buffer), PdfErrorCode::InvalidPassword);
+
+        doc.LoadFromBuffer(buffer, PDF_USER_PASSWORD);
+        REQUIRE(!doc.HasOwnerPermissions());
+    }
+}
+
 TEST_CASE("TestEnableAlgorithms")
 {
     // By default every algorithms should be enabled

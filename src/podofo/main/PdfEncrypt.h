@@ -122,7 +122,8 @@ public:
     ///
     /// @param userPassword the user password (if empty the user does not have
     ///                      to enter a password to open the document)
-    /// @param ownerPassword the owner password
+    /// @param ownerPassword the owner password (if empty the user password is
+    ///                       used instead)
     /// @param protection several PdfPermissions values or'ed together to set
     ///                    the users permissions for this document
     /// @param algorithm the revision of the encryption algorithm to be used
@@ -339,7 +340,10 @@ protected:
 
     inline const std::string& GetUserPassword() const { return m_userPass; }
 
-    inline const std::string& GetOwnerPassword() const { return m_ownerPass; }
+    // ISO 32000-2:2020 7.6.4.4.2, Algorithm 3 "If there is no owner
+    // password, use the user password instead". Do it for AES-256 as well,
+    // or the document would open without a password
+    inline const std::string& GetOwnerPassword() const { return m_ownerPass.empty() ? m_userPass : m_ownerPass; }
 
     int64_t GetPValueForSerialization() const;
 
