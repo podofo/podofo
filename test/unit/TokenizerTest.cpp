@@ -91,6 +91,22 @@ TEST_CASE("TestNumbers")
     Test("4.", PdfDataType::Real, "4");
 }
 
+TEST_CASE("TestPlusSign")
+{
+    Test("+17", PdfDataType::Number, "17");
+    Test("+123.6", PdfDataType::Real, "123.6");
+    Test("+9223372036854775808", PdfDataType::Real, "9223372036854775808");
+    Test("[+1 +2 3]", PdfDataType::Array, "[ 1 2 3]");
+
+    for (auto& invalid : { "+"sv, "++5"sv, "+-5"sv, "+-1.5"sv })
+    {
+        SpanStreamDevice device(invalid);
+        PdfTokenizer tokenizer;
+        PdfVariant variant;
+        REQUIRE(!tokenizer.TryReadNextVariant(device, variant));
+    }
+}
+
 TEST_CASE("TestIntegerOverflowIsReal")
 {
     // Reals of 2^63 or more are written without a decimal point

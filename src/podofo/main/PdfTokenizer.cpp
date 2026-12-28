@@ -20,6 +20,8 @@ using namespace PoDoFo;
 static bool tryGetEscapedCharacter(char ch, char& escapedChar);
 static bool readHexString(InputStreamDevice& device, charbuff& buffer, bool throwOnError);
 static bool isOctalChar(char ch);
+template <typename T>
+static bool tryParseNumber(const string_view& token, T& val);
 static PdfTokenizerParams optionsToParams(const PdfTokenizerOptions& opts);
 
 PdfTokenizer::PdfTokenizer()
@@ -238,7 +240,7 @@ bool PdfTokenizer::TryReadNextNumber(InputStreamDevice& device, int64_t& value)
     if (!this->TryReadNextToken(device, token, tokenType))
         return false;
 
-    if (!utls::TryParse(token, value))
+    if (!tryParseNumber(token, value))
     {
         // Don't consume the token
         this->EnqueueToken(token, tokenType);
@@ -337,7 +339,7 @@ PdfTokenizer::PdfLiteralDataType PdfTokenizer::DetermineDataType(InputStreamDevi
             if (dataType == PdfLiteralDataType::Real)
             {
                 double val;
-                if (!utls::TryParse(token, val))
+                if (!tryParseNumber(token, val))
                 {
                     // Don't consume the token
                     this->EnqueueToken(token, tokenType);
@@ -354,12 +356,12 @@ PdfTokenizer::PdfLiteralDataType PdfTokenizer::DetermineDataType(InputStreamDevi
             else if (dataType == PdfLiteralDataType::Number)
             {
                 int64_t num1;
-                if (!utls::TryParse(token, num1))
+                if (!tryParseNumber(token, num1))
                 {
                     // An integer out of the int64_t range, as written for
                     // large reals, can't be an object number either
                     double val;
-                    if (utls::TryParse(token, val))
+                    if (tryParseNumber(token, val))
                     {
                         // The magnitude of a cut integer is lost: use the largest
                         // real, since an infinity can't be written in a PDF
@@ -407,7 +409,7 @@ PdfTokenizer::PdfLiteralDataType PdfTokenizer::DetermineDataType(InputStreamDevi
                 }
 
                 int64_t num2;
-                if (!utls::TryParse(nextToken, num2))
+                if (!tryParseNumber(nextToken, num2))
                 {
                     // Don't consume the token
                     this->EnqueueToken(nextToken, secondTokenType);
@@ -992,6 +994,17 @@ bool isOctalChar(char ch)
         default:
             return false;
     }
+}
+
+template <typename T>
+bool tryParseNumber(const string_view& token, T& val)
+{
+    // ISO 32000-2:2020 7.3.3 "Numeric objects" allows a plus sign, which
+    // std::from_chars rejects. A minus can't follow it
+    if (token[0] == '+' && token.size() > 1 && token[1] != '-')
+        return utls::TryParse(token.substr(1), val);
+
+    return utls::TryParse(token, val);
 }
 
 PdfTokenizerParams optionsToParams(const PdfTokenizerOptions& opts)
