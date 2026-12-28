@@ -383,6 +383,10 @@ public:
         PdfDrawTextStyle style = PdfDrawTextStyle::Regular);
 
     /// Draw an image on the current page.
+    /// @remarks the orientation read when loading the image is applied, unless
+    ///   PdfImageLoadFlags::SkipTransform is used. When it rotates the image by 90
+    ///   degrees the drawn width and height are swapped, and the scaling factors
+    ///   still refer to the axes of the page
     /// @param x the x coordinate (left position of the image)
     /// @param y the y coordinate (bottom position of the image)
     /// @param obj the image object

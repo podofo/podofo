@@ -13,6 +13,7 @@
 #include "PdfDictionary.h"
 #include "PdfPage.h"
 #include "PdfXObjectForm.h"
+#include "PdfImage.h"
 #include "PdfAnnotationWidget.h"
 #include "PdfAnnotation_Types.h"
 #include "PdfMath.h"
@@ -416,67 +417,55 @@ bool PdfAnnotation::TryCreateFromObject(const PdfObject& obj, unique_ptr<const P
     return true;
 }
 
+unique_ptr<PdfXObjectForm> PdfAnnotation::createTrampolineForm(const PdfXObject& xobj)
+{
+    PdfStringStream sstream;
+    auto rect = xobj.GetRect();
+    if (xobj.GetType() == PdfXObjectType::Image)
+    {
+        // Images are painted in the unit square
+        auto matrix = static_cast<const PdfImage&>(xobj).getDrawMatrix();
+        rect = Rect(0, 0, 1, 1) * matrix;
+        PoDoFo::WriteOperator_cm(sstream, matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
+    }
+
+    PoDoFo::WriteOperator_Do(sstream, "XOb1");
+    auto ret = GetDocument().CreateXObjectForm(rect);
+    static_cast<PdfResourceOperations&>(ret->GetOrCreateResources())
+        .AddResource(PdfResourceType::XObject, "XOb1"_n, xobj.GetObject());
+    ret->GetObject().GetOrCreateStream().SetData(sstream.GetString());
+    return ret;
+}
+
 void PdfAnnotation::setAppearanceStream(PdfXObject& xobj, PdfSetAppearanceFlags flags,
     PdfAppearanceType appearance, const PdfName& state)
 {
     auto actualForm = xobj.GetForm();
-
-    const PdfObject* apObj;
+    unique_ptr<PdfXObjectForm> tempXobj;
     double teta;
     if ((flags & PdfSetAppearanceFlags::Raw) != PdfSetAppearanceFlags::None || !MustGetPage().TryGetRotationRadians(teta))
     {
-        unique_ptr<PdfXObjectForm> tempXobj;
         if (actualForm == nullptr)
         {
-            // Create a trampoline form that just draw the xobject
-            tempXobj = GetDocument().CreateXObjectForm(xobj.GetRect());
-            static_cast<PdfResourceOperations&>(tempXobj->GetOrCreateResources())
-                .AddResource(PdfResourceType::XObject, "XOb1"_n, xobj.GetObject());
-            PdfStringStream sstream;
-            PoDoFo::WriteOperator_Do(sstream, "XOb1");
-            tempXobj->GetObject().GetOrCreateStream().SetData(sstream.GetString());
+            tempXobj = createTrampolineForm(xobj);
             actualForm = tempXobj.get();
         }
-
-        apObj = &actualForm->GetObject();
+    }
+    else if (actualForm != nullptr && (flags & PdfSetAppearanceFlags::InplaceRotation) != PdfSetAppearanceFlags::None)
+    {
+        // Concatenate the rotation transform with the existing matrix of the form
+        actualForm->SetMatrix(PoDoFo::GetFrameRotationTransform(actualForm->GetRect(), -teta) * actualForm->GetMatrix());
     }
     else
     {
         // If the page has a rotation, add a trampoline form that
         // will transform the input xobject and adjust the orientation
-        unique_ptr<PdfXObjectForm> tempXobj;
-        Matrix newMat;
-        PdfStringStream sstream;
-        if (actualForm == nullptr)
-        {
-            tempXobj = GetDocument().CreateXObjectForm(xobj.GetRect());
-            static_cast<PdfResourceOperations&>(tempXobj->GetOrCreateResources())
-                .AddResource(PdfResourceType::XObject, "XOb1"_n, xobj.GetObject());
-            newMat = PoDoFo::GetFrameRotationTransform(xobj.GetRect(), -teta);
-            actualForm = tempXobj.get();
-        }
-        else
-        {
-            if ((flags & PdfSetAppearanceFlags::InplaceRotation) != PdfSetAppearanceFlags::None)
-            {
-                // Concatenate the rotation transform with the existing matrix of the form
-                newMat = PoDoFo::GetFrameRotationTransform(actualForm->GetRect(), -teta) * actualForm->GetMatrix();
-                goto SkipPreamble;
-            }
-
-            tempXobj = GetDocument().CreateXObjectForm(actualForm->GetRect());
-            static_cast<PdfResourceOperations&>(tempXobj->GetOrCreateResources())
-                .AddResource(PdfResourceType::XObject, "XOb1"_n, actualForm->GetObject());
-            newMat = PoDoFo::GetFrameRotationTransform(actualForm->GetRect(), -teta);
-            actualForm = tempXobj.get();
-        }
-
-        PoDoFo::WriteOperator_Do(sstream, "XOb1");
-        actualForm->GetObject().GetOrCreateStream().SetData(sstream.GetString());
-    SkipPreamble:
-        actualForm->SetMatrix(newMat);
-        apObj = &actualForm->GetObject();
+        tempXobj = createTrampolineForm(xobj);
+        actualForm = tempXobj.get();
+        actualForm->SetMatrix(PoDoFo::GetFrameRotationTransform(actualForm->GetRect(), -teta));
     }
+
+    auto apObj = &actualForm->GetObject();
 
     PdfName name;
     if (appearance == PdfAppearanceType::Rollover)

@@ -541,9 +541,14 @@ void PdfPainter::drawTextAligned(const string_view& str, double x, double y, dou
 
 void PdfPainter::DrawImage(const PdfImage& obj, double x, double y, double scaleX, double scaleY)
 {
-    this->DrawXObject(obj, x, y,
-        scaleX * obj.GetRect().Width,
-        scaleY * obj.GetRect().Height);
+    checkStream();
+    // NOTE: Pre-resolve throwable operations before emitting any stream operators
+    auto resName = tryAddResource(obj.GetObject(), PdfResourceType::XObject);
+    auto matrix = obj.getDrawMatrix() * Matrix(scaleX, 0, 0, scaleY, x, y);
+    PoDoFo::WriteOperator_q(m_stream);
+    PoDoFo::WriteOperator_cm(m_stream, matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
+    PoDoFo::WriteOperator_Do(m_stream, resName);
+    PoDoFo::WriteOperator_Q(m_stream);
 }
 
 void PdfPainter::DrawXObject(const PdfXObject& obj, double x, double y, double scaleX, double scaleY)

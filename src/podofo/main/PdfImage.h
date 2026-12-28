@@ -68,6 +68,8 @@ class PODOFO_API PdfImage final : public PdfXObject
 {
     friend class PdfXObject;
     friend class PdfDocument;
+    friend class PdfPainter;
+    friend class PdfAnnotation;
 
 private:
     /// Construct a new PdfImage object
@@ -170,9 +172,6 @@ public:
     /// @returns the height in PDF units
     unsigned GetHeight() const { return m_Height; }
 
-protected:
-    PdfXObjectForm* getForm() const override;
-
 private:
     /// Construct an image from an existing PdfObject
     ///
@@ -222,14 +221,16 @@ private:
 
     size_t getBufferSize(PdfPixelFormat format) const;
 
-    std::unique_ptr<PdfXObjectForm> getTransformation(PdfImageOrientation orientation);
+    /// Get the matrix that maps the unit square, where images are painted,
+    /// to the image in its upright orientation, with the origin in the left bottom corner
+    Matrix getDrawMatrix() const;
 
 private:
     PdfColorSpaceFilterPtr m_ColorSpace;
     unsigned m_Width;
     unsigned m_Height;
     unsigned char m_BitsPerComponent;
-    std::unique_ptr<PdfXObjectForm> m_Transformation;
+    PdfImageOrientation m_Orientation;
 };
 
 };

@@ -13,6 +13,7 @@ namespace PoDoFo {
 
 class PdfPage;
 class PdfXObject;
+class PdfXObjectForm;
 class PdfAnnotationText;
 class PdfAnnotationLink;
 class PdfAnnotationFreeText;
@@ -261,6 +262,8 @@ private:
 
 private:
     void setAppearanceStream(PdfXObject& xobj, PdfSetAppearanceFlags flags, PdfAppearanceType appearance, const PdfName& state);
+    /// Create a form that just draws the xobject
+    std::unique_ptr<PdfXObjectForm> createTrampolineForm(const PdfXObject& xobj);
     static bool tryCreateFromObject(const PdfObject& obj, PdfAnnotationType targetType, PdfAnnotation*& xobj);
     static PdfAnnotationType getAnnotationType(const PdfObject& obj);
     PdfObject* getAppearanceStream(PdfAppearanceType appearance, const std::string_view& state) const;

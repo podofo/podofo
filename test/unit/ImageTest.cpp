@@ -544,7 +544,7 @@ TEST_CASE("TestImageSetDataTooWide")
 
 TEST_CASE("TestImageSetDataReplace")
 {
-    // The color space and the orientation form must not outlive the replaced data
+    // The color space and the orientation must not outlive the replaced data
     PdfMemDocument doc;
     auto& page = doc.GetPages().CreatePage(Rect(0, 0, 100, 100));
     auto img = doc.CreateImage();
@@ -559,7 +559,7 @@ TEST_CASE("TestImageSetDataReplace")
     img->SetData(bufferview("\x00\x00\xFF\x00\x00\xFF\x00\x00", 8), 2, 1, PdfPixelFormat::BGR24);
     CHECK(img->GetColorSpace().GetType() == PdfColorSpaceType::DeviceRGB);
 
-    // The appearance stream is sized on the orientation form, when present
+    // The appearance stream is sized on the oriented image
     auto& annot = page.GetAnnotations().CreateAnnot<PdfAnnotationStamp>(Rect(0, 0, 20, 10));
     annot.SetAppearanceStream(*img);
     auto& bbox = annot.GetAppearanceStream()->GetDictionary().MustFindKey("BBox").GetArray();
@@ -568,6 +568,57 @@ TEST_CASE("TestImageSetDataReplace")
     charbuff buffer;
     img->DecodeTo(buffer, PdfPixelFormat::RGBA);
     REQUIRE(buffer == string_view("\xFF\x00\x00\xFF\xFF\x00\x00\xFF", 8));
+}
+
+TEST_CASE("TestImageOrientation")
+{
+    // A 2x3 image, drawn at (10, 20) and scaled by 10
+    const pair<PdfImageOrientation, string_view> expected[] = {
+        { PdfImageOrientation::TopLeft, "20 0 0 30 10 20 cm" },
+        { PdfImageOrientation::TopRight, "-20 0 0 30 30 20 cm" },
+        { PdfImageOrientation::BottomRight, "-20 0 0 -30 30 50 cm" },
+        { PdfImageOrientation::BottomLeft, "20 0 0 -30 10 50 cm" },
+        { PdfImageOrientation::LeftTop, "0 -20 -30 0 40 40 cm" },
+        { PdfImageOrientation::RightTop, "0 -20 30 0 10 40 cm" },
+        { PdfImageOrientation::RightBottom, "0 20 30 0 10 20 cm" },
+        { PdfImageOrientation::LeftBottom, "0 20 -30 0 40 20 cm" },
+    };
+
+    PdfMemDocument doc;
+    PdfImageInfo info;
+    info.Width = 2;
+    info.Height = 3;
+    info.BitsPerComponent = 8;
+    info.ColorSpace = PdfColorSpaceType::DeviceGray;
+    auto img = doc.CreateImage();
+    charbuff contents;
+    for (auto& pair : expected)
+    {
+        info.Orientation = pair.first;
+        img->SetDataRaw(bufferview("\x00\x20\x40\x60\x80\xA0", 6), info);
+        auto& page = doc.GetPages().CreatePage(Rect(0, 0, 100, 100));
+        PdfPainter painter;
+        painter.SetCanvas(page);
+        painter.DrawImage(*img, 10, 20, 10, 10);
+        painter.FinishDrawing();
+        page.GetContents()->CopyTo(contents);
+        INFO(contents);
+        REQUIRE(contents.find(pair.second) != string::npos);
+    }
+
+    // The appearance stream paints the whole image, with the sides swapped. The
+    // orientation must also survive the garbage collection run by the save
+    info.Orientation = PdfImageOrientation::RightTop;
+    img->SetDataRaw(bufferview("\x00\x20\x40\x60\x80\xA0", 6), info);
+    charbuff saved;
+    BufferStreamDevice device(saved);
+    doc.Save(device);
+    auto& annot = doc.GetPages().GetPageAt(0).GetAnnotations().CreateAnnot<PdfAnnotationStamp>(Rect(0, 0, 30, 20));
+    annot.SetAppearanceStream(*img);
+    auto apObj = annot.GetAppearanceStream();
+    REQUIRE(Rect::FromArray(apObj->GetDictionary().MustFindKey("BBox").GetArray()) == Rect(0, 0, 3, 2));
+    apObj->MustGetStream().CopyTo(contents);
+    REQUIRE(contents.find("0 -2 3 0 0 2 cm") != string::npos);
 }
 
 TEST_CASE("TestImageSetDataInvalid")
