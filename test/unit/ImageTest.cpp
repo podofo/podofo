@@ -542,6 +542,53 @@ TEST_CASE("TestImageSetDataTooWide")
     ASSERT_THROW_WITH_ERROR_CODE(img->SetDataRaw(bufferview(), info), PdfErrorCode::UnsupportedImageFormat);
 }
 
+TEST_CASE("TestImageSetDataReplace")
+{
+    // The color space and the orientation form must not outlive the replaced data
+    PdfMemDocument doc;
+    auto& page = doc.GetPages().CreatePage(Rect(0, 0, 100, 100));
+    auto img = doc.CreateImage();
+    PdfImageInfo info;
+    info.Width = 1;
+    info.Height = 1;
+    info.BitsPerComponent = 8;
+    info.ColorSpace = PdfColorSpaceType::DeviceGray;
+    info.Orientation = PdfImageOrientation::RightTop;
+    img->SetDataRaw(bufferview("\x80", 1), info);
+
+    img->SetData(bufferview("\x00\x00\xFF\x00\x00\xFF\x00\x00", 8), 2, 1, PdfPixelFormat::BGR24);
+    CHECK(img->GetColorSpace().GetType() == PdfColorSpaceType::DeviceRGB);
+
+    // The appearance stream is sized on the orientation form, when present
+    auto& annot = page.GetAnnotations().CreateAnnot<PdfAnnotationStamp>(Rect(0, 0, 20, 10));
+    annot.SetAppearanceStream(*img);
+    auto& bbox = annot.GetAppearanceStream()->GetDictionary().MustFindKey("BBox").GetArray();
+    CHECK(bbox[2].GetReal() == 2);
+
+    charbuff buffer;
+    img->DecodeTo(buffer, PdfPixelFormat::RGBA);
+    REQUIRE(buffer == string_view("\xFF\x00\x00\xFF\xFF\x00\x00\xFF", 8));
+}
+
+TEST_CASE("TestImageSetDataInvalid")
+{
+    PdfMemDocument doc;
+    auto img = doc.CreateImage();
+    img->SetData(bufferview("\x80", 1), 1, 1, PdfPixelFormat::Grayscale, 1);
+
+    // The scan line can't hold 2 RGB pixels
+    ASSERT_THROW_WITH_ERROR_CODE(img->SetData(bufferview("\x00\x00\x00", 3), 2, 1, PdfPixelFormat::RGB24, 3),
+        PdfErrorCode::ValueOutOfRange);
+    ASSERT_THROW_WITH_ERROR_CODE(img->SetData(bufferview("\x00\x00\x00\x00\x00\x00\x00\x00", 8), 2, 1, PdfPixelFormat::RGBA),
+        PdfErrorCode::NotImplemented);
+
+    // The image must be unchanged
+    REQUIRE(img->GetWidth() == 1);
+    charbuff buffer;
+    img->DecodeTo(buffer, PdfPixelFormat::RGBA);
+    REQUIRE(buffer == string_view("\x80\x80\x80\xFF", 4));
+}
+
 TEST_CASE("TestImageTiffPaletteMultiSample")
 {
     // A palette TIFF with 2 samples per pixel: the colormap holds one entry

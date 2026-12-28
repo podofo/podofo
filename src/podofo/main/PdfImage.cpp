@@ -364,9 +364,6 @@ void PdfImage::SetData(const bufferview& buffer, unsigned width, unsigned height
 void PdfImage::SetData(InputStream& stream, unsigned width, unsigned height, PdfPixelFormat format, int scanLineSize)
 {
     checkImageDimensions(width, height);
-    m_Width = width;
-    m_Height = height;
-    m_BitsPerComponent = 8;
 
     PdfColorSpaceType colorSpace;
     unsigned defaultScanLineSize;
@@ -399,6 +396,9 @@ void PdfImage::SetData(InputStream& stream, unsigned width, unsigned height, Pdf
             PODOFO_RAISE_ERROR(PdfErrorCode::InvalidEnumValue);
     }
 
+    if (scanLineSize >= 0 && (unsigned)scanLineSize < pdfScanLineSize)
+        PODOFO_RAISE_ERROR_INFO(PdfErrorCode::ValueOutOfRange, "The scan line size is too small for the image width");
+
     auto output = GetObject().GetOrCreateStream().GetOutputStream();
     charbuff lineBuffer(scanLineSize < 0 ? defaultScanLineSize : (unsigned)scanLineSize);
     if (needFetch)
@@ -420,6 +420,12 @@ void PdfImage::SetData(InputStream& stream, unsigned width, unsigned height, Pdf
             output.Write(lineBuffer.data(), pdfScanLineSize);
         }
     }
+
+    m_ColorSpace = PdfColorSpaceFilterFactory::GetTrivialFilterPtr(colorSpace);
+    m_Width = width;
+    m_Height = height;
+    m_BitsPerComponent = 8;
+    m_Transformation = nullptr;
 
     auto& dict = GetDictionary();
     dict.AddKey("Width"_n, static_cast<int64_t>(width));
