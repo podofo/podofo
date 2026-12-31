@@ -281,6 +281,25 @@ startxref
     REQUIRE(annots.GetCount() == 2);
 }
 
+TEST_CASE("TestPageTreeRealCount")
+{
+    // A real /Count is written back as an integer when it has no fractional
+    // part, so it must limit the pages read in the same way
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2.0>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj
+4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj
+trailer<</Root 1 0 R/Size 5>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    REQUIRE(doc.GetPages().GetCount() == 2);
+}
+
 TEST_CASE("TestPageTreeDuplicatePageContents")
 {
     // With two wrappers of the same page, appending content through one
