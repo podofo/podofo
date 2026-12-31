@@ -316,6 +316,39 @@ startxref
     REQUIRE(entries.size() == 0);
 }
 
+TEST_CASE("TestPageTreeRootIsPage")
+{
+    // The catalog /Pages must be a page tree node: a page found
+    // there is wrapped in one, or edits would make it its own parent
+    string_view pdf = R"(%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Page/MediaBox[0 0 9 9]>>endobj
+trailer<</Root 1 0 R/Size 3>>
+startxref
+999999
+%%EOF)";
+
+    PdfMemDocument doc;
+    doc.LoadFromBuffer(pdf);
+    auto& pages = doc.GetPages();
+    REQUIRE(pages.GetObject().GetDictionary().MustFindKey("Type").GetName() == "Pages");
+    pages.CreatePage(Rect(0, 0, 9, 9));
+    REQUIRE(pages.GetCount() == 2);
+    REQUIRE(pages.GetPageAt(0).GetObject().GetIndirectReference() == PdfReference(2, 0));
+    REQUIRE(pages.GetPageAt(0).GetDictionary().MustGetKey("Parent").GetReference()
+        == pages.GetObject().GetIndirectReference());
+
+    charbuff buff;
+    {
+        BufferStreamDevice device(buff);
+        doc.Save(device);
+    }
+
+    PdfMemDocument savedDoc;
+    savedDoc.LoadFromBuffer(buff);
+    REQUIRE(savedDoc.GetPages().GetCount() == 2);
+}
+
 void testGetPages(PdfMemDocument& doc)
 {
     for (unsigned i = 0; i < TEST_NUM_PAGES; i++)
