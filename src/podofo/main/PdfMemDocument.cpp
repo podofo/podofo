@@ -9,6 +9,7 @@
 #include <podofo/private/PdfWriter.h>
 #include <podofo/private/PdfParser.h>
 #include <podofo/private/PdfCompressedObject.h>
+#include <podofo/private/PdfParserObject.h>
 #include <podofo/private/PdfEncryptSession.h>
 
 #include "PdfCommon.h"
@@ -323,9 +324,11 @@ void PdfMemDocument::pruneCompressedObjectStreams(PdfSaveOptions opts)
     for (auto objNum : objects.GetCompressedObjectStreams())
     {
         // Also require the object stream to be untouched: a modified one
-        // may not describe anymore the objects stored in its contents
-        auto streamObj = objects.GetObject(PdfReference(objNum, 0));
-        if (streamObj == nullptr || streamObj->IsDirty()
+        // may not describe anymore the objects stored in its contents.
+        // NOTE: A previous save may have cleared the dirty flag
+        auto streamObj = dynamic_cast<const PdfParserObject*>(
+            objects.GetObject(PdfReference(objNum, 0)));
+        if (streamObj == nullptr || streamObj->IsDirty() || streamObj->IsRevised()
             || preserved.find(objNum) == preserved.end())
         {
             toRemove.push_back(objNum);

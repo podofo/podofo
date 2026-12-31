@@ -206,6 +206,44 @@ TEST_CASE("TestModifiedCompressedObjectExpandedOnSave")
         .GetString().GetString() == "Modified");
 }
 
+TEST_CASE("TestModifiedObjectStreamExpandedAfterUpdate")
+{
+    string path = TestUtils::GetTestOutputFilePath("TestModifiedObjectStreamExpandedAfterUpdate.pdf");
+    {
+        FileStreamDevice input(TestUtils::GetTestInputFilePath("PDFUA-Reference", "PDFUA-Ref-2-02_Invoice.pdf"));
+        FileStreamDevice output(path, FileMode::Create);
+        input.CopyTo(output);
+    }
+
+    PdfMemDocument doc;
+    doc.Load(path);
+    unsigned pageCount = doc.GetPages().GetCount();
+
+    // Load all the compressed objects before their object streams are replaced
+    for (auto obj : doc.GetObjects())
+        (void)obj->GetDataType();
+
+    for (auto obj : doc.GetObjects())
+    {
+        const PdfDictionary* dict;
+        if (obj->TryGetDictionary(dict) && dict->FindKeyAsSafe<PdfName>("Type") == "ObjStm")
+            obj->MustGetStream().SetData("Replaced"sv);
+    }
+
+    // The update clears the dirty flag of the replaced object streams, which
+    // must still not be preserved by the following full save
+    doc.SaveUpdate(path);
+    charbuff savedBuff;
+    {
+        BufferStreamDevice device(savedBuff);
+        doc.Save(device);
+    }
+
+    PdfMemDocument savedDoc;
+    savedDoc.LoadFromBuffer(savedBuff);
+    REQUIRE(savedDoc.GetPages().GetCount() == pageCount);
+}
+
 TEST_CASE("TestHybridXRefSavedAsStream")
 {
     // A hybrid-reference file has a legacy XRef table with a /XRefStm entry

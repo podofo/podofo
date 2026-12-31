@@ -66,6 +66,10 @@ public:
 
     inline void SetEncrypt(const std::shared_ptr<PdfEncryptSession>& encrypt) { m_Encrypt = encrypt; }
 
+    /// True if the object was modified since first read: unlike the dirty
+    /// flag, it stays set after saving
+    inline bool IsRevised() const { return m_IsRevised; }
+
 protected:
     PdfReference ReadReference(PdfTokenizer& tokenizer);
     void ParseData(PdfTokenizer& tokenizer);
