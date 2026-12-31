@@ -8,6 +8,7 @@ using namespace std;
 using namespace PoDoFo;
 
 static void TestWriteEscapeSequences(const string_view& str, const string_view& expected);
+static string serializeAndRead(const string_view& str);
 
 TEST_CASE("TestEscapeAllCharacters")
 {
@@ -92,6 +93,17 @@ TEST_CASE("TestPdfDocEncoding")
     // Deserialize the string (remove the surrounding parenthesis '(' ')' )
     str = PdfString::FromRaw(serialized.substr(1, serialized.length() - 2));
     REQUIRE(str.GetString() == src);
+}
+
+TEST_CASE("TestPdfDocEncodingLikeBom")
+{
+    // In PdfDocEncoding these start with the bytes of a UTF-16 or UTF-8 BOM
+    string_view utf16beLike = "\xC3\xBE\xC3\xBF" "A";
+    REQUIRE(serializeAndRead(utf16beLike) == utf16beLike);
+    string_view utf16leLike = "\xC3\xBF\xC3\xBE" "A";
+    REQUIRE(serializeAndRead(utf16leLike) == utf16leLike);
+    string_view utf8Like = "\xC3\xAF\xC2\xBB\xC2\xBF" "A";
+    REQUIRE(serializeAndRead(utf8Like) == utf8Like);
 }
 
 TEST_CASE("TestEscapeBrackets")
@@ -298,4 +310,16 @@ TEST_CASE("TestStringCompareRawSameEncoding")
     auto raw2 = PdfString::FromRaw(bufferview("A\x7F", 2));
     REQUIRE(raw1 != raw2);
     REQUIRE(raw1.GetString() == raw2.GetString());
+}
+
+string serializeAndRead(const string_view& str)
+{
+    string serialized;
+    PdfString(str).ToString(serialized);
+
+    PdfVariant variant;
+    PdfTokenizer tokenizer;
+    SpanStreamDevice device(serialized);
+    (void)tokenizer.ReadNextVariant(device, variant);
+    return string(variant.GetString().GetString());
 }

@@ -234,8 +234,13 @@ void PdfString::Write(OutputStream& device, PdfWriteFlags writeFlags,
             case PdfStringCharset::PdfDocEncoding:
             {
                 (void)PoDoFo::TryConvertUTF8ToPdfDocEncoding(view, pdfDocEncoded);
-                view = string_view(pdfDocEncoded);
-                break;
+                // NOTE: Text starting like a BOM, eg. "þÿ", would be read back as UTF-16 or UTF-8
+                if (getEncoding(pdfDocEncoded) == StringEncoding::PdfDocEncoding)
+                {
+                    view = string_view(pdfDocEncoded);
+                    break;
+                }
+                [[fallthrough]];
             }
             case PdfStringCharset::Unicode:
             {
