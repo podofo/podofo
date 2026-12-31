@@ -794,7 +794,7 @@ void PdfImage::loadFromTiffHandle(void* handle, const PdfImageLoadParams& params
 
     int colorChannels = samplesPerPixel - extraSamples;
 
-    int bitsPixel = bitsPerSample * samplesPerPixel;
+    unsigned bitsPixel = (unsigned)bitsPerSample * samplesPerPixel;
 
     // TODO: implement special cases
     if (TIFFIsTiled(hInTiffHandle))
